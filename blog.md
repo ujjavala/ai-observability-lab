@@ -2,7 +2,7 @@
 
 ## What I Built
 
-When I read the Sentry Agent Tracing Challenge brief, I felt that one application would provide too narrow a view: its architecture and workload could skew the findings. I built four applications to examine Sentry across different contexts—not to rank models, but to see whether the same metrics remain comparable, how trace structures differ, and how integration effort varies.
+When I read the Sentry Agent Tracing Challenge brief, I felt that one application would provide too narrow a view: its architecture and workload could skew the findings. I wanted to examine Sentry across different contexts—not to rank models, but to see whether the same metrics remain comparable, how trace structures differ, and how integration effort varies. I chose four of my past Dev.to hackathon submissions for the comparison.
 
 - **HumanLayer** handles multi-agent governance. A Next.js client calls a Python/FastAPI backend, with agent orchestration, PostgreSQL, Redis, and Celery spanning request and worker paths. I tested the security agent with Ollama `gemma2:2b` and its policy-retrieval tool.
 - **Docgrity for VS Code** scans Markdown in the editor and can call the user's chosen model through VS Code's `vscode.lm` API. I ran the measured workload in deterministic no-agent mode: documents stayed local, no Docgrity server received them, and no model was called.
