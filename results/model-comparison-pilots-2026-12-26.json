@@ -1,0 +1,131 @@
+{
+  "recordType": "model-comparison-pilots",
+  "recordVersion": 1,
+  "capturedAt": "2026-12-26T10:18:31Z",
+  "source": "Sentry Explore spans and trace metrics; bounded local synthetic harnesses",
+  "purpose": "Verify that different local models and agent/application paths emit distinct Sentry evidence. These are instrumentation pilots, not a performance benchmark.",
+  "pilots": [
+    {
+      "id": "humanlayer-security-llama31-8b-2026-12-26T1006Z",
+      "project": "humanlayer",
+      "workload": "security-agent invocation",
+      "role": "SecurityAgent",
+      "model": "llama3.1:8b",
+      "provider": "ollama",
+      "environment": "experiment",
+      "window": { "start": "2026-12-26T10:06:00Z", "end": "2026-12-26T10:08:00Z", "timezone": "UTC" },
+      "harness": { "status": "completed", "calls": 1, "inputKind": "synthetic", "decision": "reject", "generatedContentPersisted": false },
+      "sentry": {
+        "spans": { "model": 1, "agent": 1, "tool": 1, "status": "ok" },
+        "providerReportedTokens": { "input": 980, "output": 796, "total": 1776 },
+        "modelSpanP95Ms": 32624.87,
+        "sampleCount": 1,
+        "metrics": { "aiRequests": 1, "reportedTokens": 1776, "operations": 1 }
+      },
+      "limitations": ["One sample only; latency is recorded to demonstrate instrumentation, not to compare model performance.", "The SecurityAgent system prompt still names its configured Gemma model while the runner selects Llama; this is a model-switch telemetry pilot, not a controlled model-quality test.", "Prompts and model output were not queried or retained."]
+    },
+    {
+      "id": "humanlayer-security-gemma2-2b-2026-12-26T1009Z",
+      "project": "humanlayer",
+      "workload": "security-agent invocation",
+      "role": "SecurityAgent",
+      "model": "gemma2:2b",
+      "provider": "ollama",
+      "environment": "experiment",
+      "window": { "start": "2026-12-26T10:09:00Z", "end": "2026-12-26T10:11:00Z", "timezone": "UTC" },
+      "harness": { "status": "completed", "calls": 1, "inputKind": "synthetic", "decision": "abstain", "generatedContentPersisted": false },
+      "sentry": {
+        "spans": { "model": 1, "agent": 1, "tool": 1, "status": "ok" },
+        "providerReportedTokens": { "input": 1082, "output": 970, "total": 2052 },
+        "modelSpanP95Ms": 15255.573,
+        "sampleCount": 1,
+        "metrics": { "aiRequests": 1, "reportedTokens": 2052, "operations": 1 }
+      },
+      "limitations": ["One sample only; latency is recorded to demonstrate instrumentation, not to compare model performance.", "This pilot used a different local model than the Llama run; prompt/model alignment was not held constant.", "Prompts and model output were not queried or retained."]
+    },
+    {
+      "id": "humanlayer-accessibility-gemma2-2b-2026-12-26T101530Z",
+      "project": "humanlayer",
+      "workload": "accessibility-agent invocation",
+      "role": "AccessibilityAgent",
+      "model": "gemma2:2b",
+      "provider": "ollama",
+      "environment": "experiment",
+      "window": { "start": "2026-12-26T10:15:30Z", "end": "2026-12-26T10:17:30Z", "timezone": "UTC" },
+      "harness": { "status": "completed", "calls": 1, "inputKind": "synthetic", "decision": "veto", "generatedContentPersisted": false },
+      "sentry": {
+        "spans": { "model": 1, "agent": 1, "tool": 0, "status": "ok" },
+        "providerReportedTokens": { "input": 906, "output": 699, "total": 1605 },
+        "modelSpanP95Ms": 12170.617,
+        "sampleCount": 1,
+        "metrics": { "aiRequests": 1, "reportedTokens": 1605, "operations": 1 }
+      },
+      "limitations": ["One sample only; latency is recorded to demonstrate instrumentation, not to compare model performance.", "This uses a different agent role from the SecurityAgent pilots, so it is not a same-task model comparison.", "Prompts and model output were not queried or retained."]
+    },
+    {
+      "id": "project-haven-grant-research-nous-hermes2-2026-12-26T093330Z",
+      "project": "project-haven",
+      "workload": "grant-research route",
+      "role": "single model call; not an autonomous agent",
+      "model": "nous-hermes2",
+      "provider": "ollama",
+      "environment": "experiment",
+      "window": { "start": "2026-12-26T09:33:30Z", "end": "2026-12-26T09:35:30Z", "timezone": "UTC" },
+      "harness": { "status": "completed", "calls": 1, "inputKind": "synthetic", "resultContentPersisted": false },
+      "sentry": {
+        "spans": { "genAi": 1, "status": "ok" },
+        "providerReportedTokens": { "input": 129, "output": 268, "total": 397 },
+        "spanP95Ms": 16816.441,
+        "sampleCount": 1,
+        "metrics": { "aiRequests": 1, "reportedTokens": 397, "operations": 1 }
+      },
+      "limitations": ["One sample only; latency is recorded to demonstrate instrumentation, not to compare model performance.", "This endpoint is a single GenAI call, not an autonomous agent; generated grant information was not independently verified or published.", "Prompts and generated content were discarded and not queried."]
+    },
+    {
+      "id": "project-haven-grant-research-llama31-8b-2026-12-26T1008Z",
+      "project": "project-haven",
+      "workload": "grant-research route",
+      "role": "single model call; not an autonomous agent",
+      "model": "llama3.1:8b",
+      "provider": "ollama",
+      "environment": "experiment",
+      "window": { "start": "2026-12-26T10:08:00Z", "end": "2026-12-26T10:10:00Z", "timezone": "UTC" },
+      "harness": { "status": "completed", "calls": 1, "inputKind": "synthetic", "resultContentPersisted": false },
+      "sentry": {
+        "spans": { "genAi": 1, "status": "ok" },
+        "providerReportedTokens": { "input": 114, "output": 425, "total": 539 },
+        "spanP95Ms": 12146.608,
+        "sampleCount": 1,
+        "metrics": { "aiRequests": 1, "reportedTokens": 539, "operations": 1 }
+      },
+      "limitations": ["One sample only; latency is recorded to demonstrate instrumentation, not to compare model performance.", "This endpoint is a single GenAI call, not an autonomous agent; generated grant information was not independently verified or published.", "Prompts and generated content were discarded and not queried."]
+    },
+    {
+      "id": "pacemate-speech-phi3-2026-12-26T0930Z",
+      "project": "pacemate",
+      "workload": "speech-analysis route",
+      "role": "single model call; not an autonomous agent",
+      "model": "phi3",
+      "provider": "ollama",
+      "environment": "experiment",
+      "window": { "start": "2026-12-26T09:30:00Z", "end": "2026-12-26T09:32:00Z", "timezone": "UTC" },
+      "harness": { "status": "completed", "calls": 1, "inputKind": "synthetic", "resultContentPersisted": false },
+      "sentry": {
+        "spans": { "provider": 1, "analysis": 1, "status": "ok", "providerAttempt": 1, "feedbackSource": "ollama" },
+        "providerReportedTokens": { "input": 243, "output": 200, "total": 443 },
+        "providerSpanP95Ms": 3190,
+        "analysisSpanP95Ms": 3198,
+        "sampleCount": 1,
+        "metrics": { "aiRequests": 1, "reportedTokens": 443, "operations": 1 }
+      },
+      "limitations": ["One sample only; latency is recorded to demonstrate instrumentation, not to compare model performance.", "Provider and outer application spans have different boundaries; no comparative latency conclusion is supported.", "The synthetic speech phrase and generated analysis were suppressed/discarded and not queried."]
+    }
+  ],
+  "globalLimitations": [
+    "The p95 value in each pilot is a single observed sample, not a stable latency estimate or performance ranking.",
+    "The runs differ in application, route, agent role, prompts, model, and task; they are not controlled head-to-head comparisons.",
+    "The evidence confirms Sentry instrumentation and provider-reported token capture for these paths; token totals are not measures of quality or cost.",
+    "These runs do not isolate Sentry overhead from model inference, local machine load, or application work.",
+    "Only aggregate span/metric fields were queried. No prompts, transcripts, generated output, raw issue payloads, or identifiers are included."
+  ]
+}

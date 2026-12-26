@@ -9,6 +9,7 @@ test('health endpoint reports readiness without exposing configuration', async (
   assert.deepEqual(await response.json(), {
     ok: true,
     source: 'Vercel Sentry aggregate API',
+    seerIssueAnalysis: false,
   });
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
 });

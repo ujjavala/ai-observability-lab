@@ -4,6 +4,13 @@ const periodSelect = document.querySelector('#period');
 const refreshButton = document.querySelector('#refresh');
 const updatedAt = document.querySelector('#updated-at');
 const sourceState = document.querySelector('#source-state');
+const seerSection = document.querySelector('#seer-section');
+const seerLoadButton = document.querySelector('#seer-load');
+const seerStatus = document.querySelector('#seer-status');
+const seerProjectsRoot = document.querySelector('#seer-projects');
+const seerAnalysis = document.querySelector('#seer-analysis');
+const seerAnalysisOutput = document.querySelector('#seer-analysis-output');
+const seerAnalysisClose = document.querySelector('#seer-analysis-close');
 const filterEmpty = document.querySelector('#filter-empty');
 const allProjectCount = document.querySelector('#all-project-count');
 const attentionProjectCount = document.querySelector('#attention-project-count');
@@ -478,8 +485,128 @@ async function loadMetrics(force = false) {
   }
 }
 
+function renderSeerOverview(data) {
+  const projects = Array.isArray(data?.projects) ? data.projects : [];
+  seerProjectsRoot.innerHTML = projects.map((project) => {
+    const mappingLabel = {
+      configured: 'Seer source mapping configured',
+      missing: 'Seer source mapping not configured',
+      unavailable: 'Seer source mapping status unavailable',
+    }[project.repositoryMapping] ?? 'Seer source mapping unknown';
+    const issues = Array.isArray(project.issues) ? project.issues : [];
+    const issueContent = project.issueState !== 'observed'
+      ? '<p class="seer-empty">Issue metadata is unavailable for this project.</p>'
+      : issues.length === 0
+        ? '<p class="seer-empty">No unresolved issue groups were returned.</p>'
+        : `<div class="seer-issue-list">${issues.map((issue) => `
+            <article class="seer-issue">
+              <div class="seer-issue-meta"><strong>${escapeHtml(issue.shortId)}</strong><span>${escapeHtml(issue.level)} · ${escapeHtml(issue.priority)} priority</span></div>
+              <p>${Number.isFinite(issue.count) ? `${formatInteger(issue.count)} events` : 'Event count unavailable'}${Number.isFinite(issue.userCount) ? ` · ${formatInteger(issue.userCount)} users` : ''}</p>
+              <div class="seer-issue-actions">
+                ${issue.permalink ? `<a href="${escapeHtml(issue.permalink)}" target="_blank" rel="noreferrer">Open in Sentry ↗</a>` : ''}
+                <button class="seer-button seer-analyze" type="button" data-project="${escapeHtml(project.slug)}" data-issue="${escapeHtml(issue.shortId)}">Analyze with Seer</button>
+              </div>
+            </article>`).join('')}</div>`;
+    return `
+      <article class="seer-project" data-state="${project.issueState === 'observed' ? 'observed' : 'unavailable'}">
+        <div class="seer-project-heading"><h3>${escapeHtml(project.name)}</h3><span>${escapeHtml(mappingLabel)}</span></div>
+        ${issueContent}
+      </article>`;
+  }).join('');
+}
+
+async function checkSeerAvailability() {
+  try {
+    const response = await fetch('/api/health', {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      credentials: 'same-origin',
+    });
+    if (!response.ok) throw new Error('Local capability check failed');
+    const health = await response.json();
+    if (health.seerIssueAnalysis !== true) {
+      seerStatus.textContent = 'Seer issue analysis is available only from the local loopback dashboard; the public dashboard exposes aggregate metrics only.';
+      seerLoadButton.textContent = 'Local dashboard only';
+      return;
+    }
+    seerLoadButton.disabled = false;
+    seerLoadButton.textContent = 'Load unresolved issues';
+    seerStatus.textContent = 'No issue data is loaded yet. Loading is explicit and queries issue metadata only.';
+  } catch {
+    seerStatus.textContent = 'Local Sentry/Seer capability could not be verified. Issue data has not been requested.';
+    seerLoadButton.textContent = 'Seer unavailable';
+  }
+}
+
+async function loadSeerIssues() {
+  seerLoadButton.disabled = true;
+  seerLoadButton.textContent = 'Loading issues…';
+  seerStatus.textContent = 'Querying unresolved issue metadata for the four allowlisted projects…';
+  seerProjectsRoot.replaceChildren();
+  try {
+    const response = await fetch('/api/seer/issues?refresh=1', {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      credentials: 'same-origin',
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? 'Issue metadata is unavailable.');
+    renderSeerOverview(result);
+    const total = result.projects.reduce((sum, project) => sum + (project.issues?.length ?? 0), 0);
+    seerStatus.textContent = total > 0
+      ? `Loaded ${formatInteger(total)} unresolved issue${total === 1 ? '' : 's'} across the projects. Select an issue to request Seer analysis.`
+      : 'No unresolved issue groups were returned for these projects. No Seer analysis was started.';
+  } catch (error) {
+    seerStatus.textContent = error.message || 'Issue metadata is unavailable. Check the local Sentry CLI session.';
+    seerProjectsRoot.replaceChildren();
+  } finally {
+    seerLoadButton.disabled = false;
+    seerLoadButton.textContent = 'Refresh issue groups';
+  }
+}
+
+async function analyzeWithSeer(project, issue, button) {
+  const approved = window.confirm(
+    `Send Sentry issue ${issue} from ${project} to Sentry Seer for root-cause analysis? This requests analysis only; it will not generate code changes or open a pull request.`,
+  );
+  if (!approved) return;
+
+  button.disabled = true;
+  button.textContent = 'Analyzing…';
+  seerAnalysis.hidden = false;
+  seerAnalysisOutput.textContent = 'Sentry Seer is analyzing this issue. This may take a few minutes.';
+  seerAnalysis.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  try {
+    const response = await fetch('/api/seer/analyze', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      credentials: 'same-origin',
+      body: JSON.stringify({ project, issue }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? 'Seer analysis failed.');
+    seerAnalysisOutput.textContent = `${result.project} · ${result.issue} · ${new Date(result.analyzedAt).toLocaleString()}\n\n${result.analysisText}`;
+  } catch (error) {
+    seerAnalysisOutput.textContent = error.message || 'Seer analysis failed. Check the local Sentry CLI session and project configuration.';
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Analyze with Seer';
+  }
+}
+
 periodSelect.addEventListener('change', () => loadMetrics(true));
 refreshButton.addEventListener('click', () => loadMetrics(true));
+seerLoadButton.addEventListener('click', loadSeerIssues);
+seerProjectsRoot.addEventListener('click', (event) => {
+  const button = event.target.closest('.seer-analyze');
+  if (!button || button.disabled) return;
+  void analyzeWithSeer(button.dataset.project, button.dataset.issue, button);
+});
+seerAnalysisClose.addEventListener('click', () => {
+  seerAnalysis.hidden = true;
+  seerAnalysisOutput.textContent = '';
+});
 for (const button of projectFilterButtons) {
   button.addEventListener('click', () => {
     activeProjectFilter = button.dataset.projectFilter;
@@ -487,3 +614,4 @@ for (const button of projectFilterButtons) {
   });
 }
 void loadMetrics();
+void checkSeerAvailability();

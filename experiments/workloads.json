@@ -125,5 +125,68 @@
     }
   ],
   "exactSnapshot": "../results/exact-workloads-2026-12-26.json",
-  "rollingSnapshot": "../results/rolling-24h-2026-12-26.json"
+  "rollingSnapshot": "../results/rolling-24h-2026-12-26.json",
+  "modelComparisonPilots": [
+    {
+      "id": "humanlayer-security-llama31-8b-2026-12-26T1006Z",
+      "project": "humanlayer",
+      "window": { "start": "2026-12-26T10:06:00Z", "end": "2026-12-26T10:08:00Z", "timezone": "UTC" },
+      "role": "SecurityAgent",
+      "model": "llama3.1:8b",
+      "harness": { "status": "completed", "calls": 1, "decision": "reject" },
+      "sentry": { "spans": { "model": 1, "agent": 1, "tool": 1 }, "tokens": { "input": 980, "output": 796 }, "modelP95Ms": 32624.87, "metrics": { "aiRequests": 1, "reportedTokens": 1776, "operations": 1 } }
+    },
+    {
+      "id": "humanlayer-security-gemma2-2b-2026-12-26T1009Z",
+      "project": "humanlayer",
+      "window": { "start": "2026-12-26T10:09:00Z", "end": "2026-12-26T10:11:00Z", "timezone": "UTC" },
+      "role": "SecurityAgent",
+      "model": "gemma2:2b",
+      "harness": { "status": "completed", "calls": 1, "decision": "abstain" },
+      "sentry": { "spans": { "model": 1, "agent": 1, "tool": 1 }, "tokens": { "input": 1082, "output": 970 }, "modelP95Ms": 15255.573, "metrics": { "aiRequests": 1, "reportedTokens": 2052, "operations": 1 } }
+    },
+    {
+      "id": "humanlayer-accessibility-gemma2-2b-2026-12-26T101530Z",
+      "project": "humanlayer",
+      "window": { "start": "2026-12-26T10:15:30Z", "end": "2026-12-26T10:17:30Z", "timezone": "UTC" },
+      "role": "AccessibilityAgent",
+      "model": "gemma2:2b",
+      "harness": { "status": "completed", "calls": 1, "decision": "veto" },
+      "sentry": { "spans": { "model": 1, "agent": 1, "tool": 0 }, "tokens": { "input": 906, "output": 699 }, "modelP95Ms": 12170.617, "metrics": { "aiRequests": 1, "reportedTokens": 1605, "operations": 1 } }
+    },
+    {
+      "id": "project-haven-grant-research-nous-hermes2-2026-12-26T093330Z",
+      "project": "project-haven",
+      "window": { "start": "2026-12-26T09:33:30Z", "end": "2026-12-26T09:35:30Z", "timezone": "UTC" },
+      "role": "single model call, not an autonomous agent",
+      "model": "nous-hermes2",
+      "harness": { "status": "completed", "calls": 1 },
+      "sentry": { "spans": { "genAi": 1, "status": "ok" }, "tokens": { "input": 129, "output": 268 }, "spanP95Ms": 16816.441, "metrics": { "aiRequests": 1, "reportedTokens": 397, "operations": 1 } }
+    },
+    {
+      "id": "project-haven-grant-research-llama31-8b-2026-12-26T1008Z",
+      "project": "project-haven",
+      "window": { "start": "2026-12-26T10:08:00Z", "end": "2026-12-26T10:10:00Z", "timezone": "UTC" },
+      "role": "single model call, not an autonomous agent",
+      "model": "llama3.1:8b",
+      "harness": { "status": "completed", "calls": 1 },
+      "sentry": { "spans": { "genAi": 1, "status": "ok" }, "tokens": { "input": 114, "output": 425 }, "spanP95Ms": 12146.608, "metrics": { "aiRequests": 1, "reportedTokens": 539, "operations": 1 } }
+    },
+    {
+      "id": "pacemate-speech-phi3-2026-12-26T0930Z",
+      "project": "pacemate",
+      "window": { "start": "2026-12-26T09:30:00Z", "end": "2026-12-26T09:32:00Z", "timezone": "UTC" },
+      "role": "single model call, not an autonomous agent",
+      "model": "phi3",
+      "harness": { "status": "completed", "calls": 1, "feedbackSource": "ollama" },
+      "sentry": { "spans": { "provider": 1, "analysis": 1, "status": "ok" }, "tokens": { "input": 243, "output": 200 }, "providerP95Ms": 3190, "analysisP95Ms": 3198, "metrics": { "aiRequests": 1, "reportedTokens": 443, "operations": 1 } }
+    }
+  ],
+  "modelComparisonPilotSnapshot": "../results/model-comparison-pilots-2026-12-26.json",
+  "modelComparisonPilotLimitations": [
+    "Each latency value is one observed sample, retained to demonstrate instrumentation rather than claim performance.",
+    "Workloads, prompts, app paths, and agent roles differ; this is not a controlled head-to-head model comparison.",
+    "Token totals are provider-reported usage, not quality or cost measures; prompts and generated content were not queried or retained.",
+    "These runs do not isolate Sentry overhead from model inference or local system load."
+  ]
 }

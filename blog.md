@@ -15,6 +15,10 @@ I used synthetic content throughout. These runs measure Sentry delivery and appl
 
 Try the [live dashboard](https://ai-observability-lab.vercel.app/). Its static frontend calls a Vercel API that queries Sentry with a server-side service-account token. The API returns aggregate metrics and span evidence only; neither the token nor raw event payloads reach the browser. To run it locally, authenticate the Sentry CLI and run `npm run dashboard`. The native [Sentry business dashboard](https://org-e1.sentry.io/dashboard/7013500/) has 14 verified widgets but requires organization access; the Vercel app is the public demo.
 
+![The four-project AI Observability Lab dashboard showing aggregate metrics and span evidence for HumanLayer, Docgrity, Project Haven, and PaceMate.](https://raw.githubusercontent.com/ujjavala/ai-observability-lab/main/screenshots/dashboard-projects.png)
+
+*Local dashboard capture: four project cards in the rolling 24-hour view. These live aggregates can change as the window moves; use the linked workload records for reproducible counts and query details.*
+
 ## Code
 
 - [HumanLayer](https://github.com/ujjavala/HumanLayer)
@@ -70,7 +74,7 @@ Haven's first query filtered on `operation:ffdi_calculation`, hiding `fire_predi
 
 The dashboard hides p95 values with fewer than 100 samples. Reaching 100 samples is not, by itself, a statistical guarantee. When a custom series is missing but the corresponding safe Sentry span aggregate exists, the card now shows it with a `Sentry spans` source label; this does not rewrite the custom metric result. These runs make no claims about relative speed, model quality, cost, or production reliability. I do not guess token counts or costs, and missing series are never shown as zero.
 
-A fresh rolling 24-hour Sentry Explore pass at **2026-12-26 07:14:44 UTC** adds native `failure_rate()`, `failure_count()`, p50, and p95 span aggregates to the comparison. The [aggregate-only trace snapshot](results/advanced-trace-insights-2026-12-26.json) preserves the safe dimensions and the query caveats.
+A fresh rolling 24-hour Sentry Explore pass at **2026-12-26 07:14:44 UTC** adds native `failure_rate()`, `failure_count()`, p50, and p95 span aggregates to the comparison. The [aggregate-only trace snapshot](https://github.com/ujjavala/ai-observability-lab/blob/main/results/advanced-trace-insights-2026-12-26.json) preserves the safe dimensions and the query caveats.
 
 | Application | Sentry trace insight | What it tells me |
 |---|---|---|
@@ -85,9 +89,40 @@ The PaceMate rows marked `internal_error` are provider-attempt spans reported by
 
 The telemetry led to two different follow-ups: a reproducible metric-filter defect in HumanLayer, and resilience changes in PaceMate while the upstream failures still need diagnosis. In HumanLayer's metric privacy filter, a loop variable reused the metric's numeric `value`; with Sentry SDK metadata present, a sample of `7` became the nonnumeric string `"3.1.0"`, explaining why that custom metric series was missing. I now keep the sample value separate and added a regression assertion; the historical Sentry capture remains unchanged, and the new metric series needs a fresh workload after the app fix is released. PaceMate set both Ollama timeouts to 2 seconds. A synthetic local `phi3` request using the app's prompt shape returned HTTP 200 in **6.802 seconds**, so I raised the configurable default to 15 seconds and added a bounded slow-provider fallback test. I also added one 100 ms delayed retry for provider HTTP 5xx responses; if that retry fails, the app still uses its rule-based fallback. I have not rerun the 100-call Sentry workload with these changes, so I do not claim the historical failures are resolved in live data. The two HTTP 500s still have no captured root cause, and I did not store their response bodies.
 
+![Expanded PaceMate span evidence showing provider-attempt failures separately from successful speech-analysis and fallback spans.](https://raw.githubusercontent.com/ujjavala/ai-observability-lab/main/screenshots/pacemate-span-evidence.png)
+
+*This local rolling-window capture shows 103 provider attempts, 102 failed attempts (98 timeouts, 2 request errors, and 2 HTTP 500s), and 102 successful outer workflows with fallback. It is a changing aggregate view—not an explanation of the upstream cause, nor the same fixed 100-call window described above.*
+
+## Model and agent traces across different work
+
+To check that the traces were not tied to one model or one kind of AI path, I ran six bounded, synthetic, one-call pilots through three application shapes. The [full pilot record](https://github.com/ujjavala/ai-observability-lab/blob/main/results/model-comparison-pilots-2026-12-26.json) preserves exact UTC windows and aggregate evidence separately from the 100-call workloads.
+
+| Application path | Model / role | What Sentry captured |
+|---|---|---|
+| HumanLayer security | `llama3.1:8b` / SecurityAgent | 1 model, 1 agent, 1 tool span; 980 input + 796 output tokens; observed model-span p95 32,624.87 ms. |
+| HumanLayer security | `gemma2:2b` / SecurityAgent | 1 model, 1 agent, 1 tool span; 1,082 input + 970 output tokens; observed model-span p95 15,255.573 ms. |
+| HumanLayer accessibility | `gemma2:2b` / AccessibilityAgent | 1 model and 1 agent span, no tool span; 906 input + 699 output tokens; observed model-span p95 12,170.617 ms. |
+| Project Haven grant research | `nous-hermes2` / single model call | 1 GenAI span; 129 input + 268 output tokens; observed span p95 16,816.441 ms. This route is not an autonomous agent. |
+| Project Haven grant research | `llama3.1:8b` / single model call | 1 GenAI span; 114 input + 425 output tokens; observed span p95 12,146.608 ms. This route is not an autonomous agent. |
+| PaceMate speech analysis | `phi3` / single model call | 1 provider and 1 analysis span; 243 input + 200 output tokens; observed provider p95 3,190 ms. This route is not an autonomous agent. |
+
+These latency values are there to demonstrate that Sentry captured the model-call boundary—not to rank Llama against Gemma, or one project against another. Every row has $n=1$; the task, prompts, role, and application boundary differ. This is neither a stable performance measurement nor a controlled model comparison, and it does not isolate Sentry overhead from inference or local system load. Token counts are provider-reported usage, not quality or cost measures. No prompt or generated output was saved.
+
+## Seer and session replay: honest readiness, not a fabricated incident
+
+The dashboard now has a local, human-triggered Sentry Seer root-cause action. It lists only allowlisted unresolved-issue metadata; selecting an issue asks for confirmation before `sentry issue explain` runs. The integration stops at analysis: it does not start a fix plan, generate a patch, or open a pull request. The public Vercel dashboard remains aggregate-only.
+
+But there was no issue to analyze. On **2026-12-26**, the four project issue lists were empty, Sentry's aggregate error-event query returned zero for each, and every project's Seer repository-mapping endpoint returned an empty list. I did not create an artificial production-looking incident, send an issue to Seer, or claim a Seer-discovered fix. The integration is ready for a real issue; a source-grounded investigation still needs an actual Sentry issue and repository context in Sentry.
+
+Session Replay is also not yet instrumented in these app frontends. HumanLayer's synthetic-only browser journey is the safer candidate for a future, explicit-consent pilot. I am excluding PaceMate's speech and transcript UI from Replay by default. A trace is not a replay, and I will not imply that one has been captured.
+
+![Local Sentry Seer panel showing no unresolved issue groups and missing source mappings for all four projects.](https://raw.githubusercontent.com/ujjavala/ai-observability-lab/main/screenshots/seer-readiness.png)
+
+*At capture time, Sentry returned no unresolved issue groups for these projects, and none had a Seer source mapping configured. No analysis was started; this screenshot documents the integration blocker, not a Seer diagnosis.*
+
 ## Traces and Screenshots
 
-Sentry Explore returned aggregate evidence for all four projects. The [public Vercel dashboard](https://ai-observability-lab.vercel.app/) shows live aggregates; the [exact workload records](https://github.com/ujjavala/ai-observability-lab/blob/main/experiments/workloads.json) and [rolling snapshot](https://github.com/ujjavala/ai-observability-lab/blob/main/results/rolling-24h-2026-12-26.json) retain the UTC windows, filters, sample counts, and caveats. No event payloads are included. There are no screenshots; the native Sentry dashboard is restricted to organization members.
+The PNGs above are captures from the local CLI-backed dashboard: its four-project overview, PaceMate's expanded provider/fallback evidence, and the Seer readiness state. The [public Vercel dashboard](https://ai-observability-lab.vercel.app/) shows live aggregates; the [exact workload records](https://github.com/ujjavala/ai-observability-lab/blob/main/experiments/workloads.json) and [rolling snapshot](https://github.com/ujjavala/ai-observability-lab/blob/main/results/rolling-24h-2026-12-26.json) retain the UTC windows, filters, sample counts, and caveats. The screenshots are visual summaries only; no event payloads are included. The native Sentry dashboard remains restricted to organization members.
 
 ## Bonus
 

@@ -49,6 +49,21 @@ Only fixed, low-cardinality labels are allowed. IDs, postcodes, coordinates, pro
 - PaceMate's provider span and outer analysis span answer different questions: a provider failure can coexist with a successful rule-based fallback. The current backend retries an HTTP 5xx once after 100 ms, records each attempt as a separate span, and still falls back after a failed retry. Report the two boundaries separately.
 - The [advanced trace snapshot](../results/advanced-trace-insights-2026-12-26.json) is a fresh rolling-window record; it does not replace the exact workload snapshots or include custom metric queries.
 
+## Issue debugging with Sentry Seer
+
+- The local dashboard's issue workflow is separate from the public aggregate API. It lists unresolved issue metadata only for the four fixed projects and requests Seer analysis only after a user selects an issue and confirms the action.
+- The action uses `sentry issue explain` for root-cause analysis. It never invokes `sentry issue plan`, the Seer autofix API, code generation, or pull-request creation. The browser renders the analysis as plain text; the dashboard does not persist or log it.
+- Issue IDs are bound to an allowlisted project and must have been returned by the immediately preceding local issue-list request. Requests are same-origin loopback only, bounded, and rate-limited.
+- Sentry may process the selected issue context in Seer. Users must review whether that issue is appropriate for AI analysis before confirming; the dashboard's aggregate-only guarantee does not apply to the explicitly selected Seer analysis response.
+- Source-grounded analysis requires a real Sentry issue and a configured repository mapping. As of **2026-12-26**, the four projects returned no issue groups and no error events in the checked window, and each Seer repository-mapping endpoint returned an empty list. No Seer analysis or code fix is claimed.
+- Session Replay is not yet instrumented in these app frontends. Do not equate aggregate spans with a replay. Any future Replay pilot must use an explicitly synthetic browser journey, consent and masking controls, and a separate privacy review; speech/transcript screens are excluded by default.
+
+## Model-comparison pilot evidence
+
+Six one-call runs exercised different HumanLayer agent roles, Project Haven's grant-research GenAI route, and PaceMate's speech-analysis GenAI route. The separate [pilot result snapshot](../results/model-comparison-pilots-2026-12-26.json) and `modelComparisonPilots` array in [workloads.json](../experiments/workloads.json) preserve exact UTC windows and returned aggregate evidence without changing the historical 100-workload captures.
+
+Every pilot has a sample count of one. Its p95 is that single observed duration, retained to demonstrate that model/agent spans and provider-reported token counts flow through Sentry. These workloads differ in app boundary, prompt, task, and agent role; they do not form a controlled model comparison. They cannot establish relative speed, quality, cost, or Sentry overhead. Token totals are provider-reported usage, not quality or cost measures. Prompts and generated content were not queried or retained.
+
 ## Bounded workload evidence
 
 All workloads used synthetic inputs and real application paths. The verified 100-workload windows are not time-aligned:
@@ -72,7 +87,7 @@ Per-operation p95s, timestamps, query filters, and details are in [workloads.jso
 
 ## Privacy and serving model
 
-The local dashboard runs the authenticated Sentry CLI server-side on `127.0.0.1`. The public dashboard is deployed at [ai-observability-lab.vercel.app](https://ai-observability-lab.vercel.app/); its Vercel API function uses a server-only `SENTRY_AUTH_TOKEN`, a fixed organization/Sentry endpoint, an allowlist of projects and datasets, and aggregate-only response fields. Never expose the token or DSNs in browser code, source control, or this record. A deployment URL is not evidence that the Sentry query or application instrumentation is correct; retain the captured query and workload evidence separately.
+The local dashboard runs the authenticated Sentry CLI server-side on `127.0.0.1`. Its Seer routes are limited to that local server and protected by same-origin checks; they never accept arbitrary organization, project, issue, or CLI parameters from the browser. The public dashboard is deployed at [ai-observability-lab.vercel.app](https://ai-observability-lab.vercel.app/); its Vercel API function uses a server-only `SENTRY_AUTH_TOKEN`, a fixed organization/Sentry endpoint, an allowlist of projects and datasets, and aggregate-only response fields. Never expose the token or DSNs in browser code, source control, or this record. A deployment URL is not evidence that the Sentry query or application instrumentation is correct; retain the captured query and workload evidence separately.
 
 ## Reproduction
 

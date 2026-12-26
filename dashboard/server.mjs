@@ -7,6 +7,7 @@ import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { collectSentryData, readPeriod } from './data.mjs';
+import { analyzeIssueWithSeer, listIssuesForProject, listSeerRepositoryStatus, SEER_PROJECTS } from './seer.mjs';
 
 const execFileAsync = promisify(execFile);
 const root = dirname(fileURLToPath(import.meta.url));
@@ -19,6 +20,7 @@ const supportingFiles = new Map([
   ['/results/schema.json', resolve(root, '../results/schema.json')],
   ['/results/exact-workloads-2026-12-26.json', resolve(root, '../results/exact-workloads-2026-12-26.json')],
   ['/results/rolling-24h-2026-12-26.json', resolve(root, '../results/rolling-24h-2026-12-26.json')],
+  ['/results/model-comparison-pilots-2026-12-26.json', resolve(root, '../results/model-comparison-pilots-2026-12-26.json')],
   ['/results/synthetic-live-2026-12-25.json', resolve(root, '../results/synthetic-live-2026-12-25.json')],
   ['/results/synthetic-live-2026-12-26.json', resolve(root, '../results/synthetic-live-2026-12-26.json')],
 ]);
@@ -28,6 +30,12 @@ const cli = process.env.SENTRY_CLI_PATH || defaultCliPath();
 const cacheTtlMs = 15_000;
 const cache = new Map();
 const inFlight = new Map();
+const seerCacheTtlMs = 30_000;
+const seerAnalysisCooldownMs = 60_000;
+const seerCache = { expiresAt: 0, value: null, request: null };
+const listedIssueKeys = new Set();
+const activeSeerAnalyses = new Set();
+const lastSeerAnalysisAt = new Map();
 
 function defaultCliPath() {
   const localCli = join(homedir(), '.local', 'bin', 'sentry');
@@ -55,6 +63,78 @@ async function querySentry({ project, dataset, fields, query, period }) {
   });
   const payload = JSON.parse(stdout);
   return Array.isArray(payload.data) ? payload.data : [];
+}
+
+async function executeSentryCli(args, { timeoutMs = 25_000, maxBuffer = 256 * 1024 } = {}) {
+  const { stdout } = await execFileAsync(cli, args, {
+    encoding: 'utf8',
+    timeout: timeoutMs,
+    maxBuffer,
+    windowsHide: true,
+  });
+  return stdout;
+}
+
+async function loadSeerOverview(force = false) {
+  if (!force && seerCache.value && seerCache.expiresAt > Date.now()) return seerCache.value;
+  if (!force && seerCache.request) return seerCache.request;
+
+  const request = Promise.all(SEER_PROJECTS.map(async (project) => {
+    const [issues, repositories] = await Promise.allSettled([
+      listIssuesForProject(project.slug, executeSentryCli),
+      listSeerRepositoryStatus(project.slug, executeSentryCli),
+    ]);
+    return {
+      slug: project.slug,
+      name: project.name,
+      issueState: issues.status === 'fulfilled' ? issues.value.state : 'unavailable',
+      issues: issues.status === 'fulfilled' ? issues.value.issues : [],
+      repositoryMapping: repositories.status === 'fulfilled' ? repositories.value.state : 'unavailable',
+    };
+  })).then((projects) => {
+    listedIssueKeys.clear();
+    for (const project of projects) {
+      if (project.issueState !== 'observed') continue;
+      for (const issue of project.issues) listedIssueKeys.add(`${project.slug}\u0000${issue.shortId}`);
+    }
+    const value = { fetchedAt: new Date().toISOString(), projects };
+    seerCache.value = value;
+    seerCache.expiresAt = Date.now() + seerCacheTtlMs;
+    return value;
+  }).finally(() => {
+    seerCache.request = null;
+  });
+
+  seerCache.request = request;
+  return request;
+}
+
+function isTrustedLoopbackRequest(request) {
+  const origin = request.headers.origin;
+  const host = request.headers.host;
+  const fetchSite = request.headers['sec-fetch-site'];
+  const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+  if (!host || !allowedHosts.has(host.toLowerCase()) || (fetchSite && fetchSite !== 'same-origin')) return false;
+  if (!origin) return fetchSite === 'same-origin';
+
+  try {
+    const parsedOrigin = new URL(origin);
+    return parsedOrigin.protocol === 'http:' &&
+      ['127.0.0.1', 'localhost'].includes(parsedOrigin.hostname) &&
+      parsedOrigin.host === host &&
+      parsedOrigin.port === String(port);
+  } catch {
+    return false;
+  }
+}
+
+async function readJsonBody(request, maxBytes = 4096) {
+  let body = '';
+  for await (const chunk of request) {
+    body += chunk.toString();
+    if (Buffer.byteLength(body, 'utf8') > maxBytes) throw new Error('Request body too large');
+  }
+  return JSON.parse(body);
 }
 
 async function collectMetrics(period, force = false) {
@@ -119,13 +199,78 @@ async function serveStatic(pathname, response) {
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+
+  if (url.pathname === '/api/seer/issues') {
+    if (request.method !== 'GET') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return;
+    }
+    if (!isTrustedLoopbackRequest(request)) {
+      sendJson(response, 403, { error: 'Same-origin local requests only' });
+      return;
+    }
+    try {
+      sendJson(response, 200, await loadSeerOverview(url.searchParams.get('refresh') === '1'));
+    } catch {
+      sendJson(response, 503, { error: 'Sentry issue data is unavailable; no issue payload was returned.' });
+    }
+    return;
+  }
+
+  if (url.pathname === '/api/seer/analyze') {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return;
+    }
+    if (!isTrustedLoopbackRequest(request)) {
+      sendJson(response, 403, { error: 'Same-origin local requests only' });
+      return;
+    }
+    if (!String(request.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) {
+      sendJson(response, 415, { error: 'Expected application/json' });
+      return;
+    }
+
+    try {
+      const body = await readJsonBody(request);
+      const projectSlug = typeof body?.project === 'string' ? body.project : '';
+      const shortId = typeof body?.issue === 'string' ? body.issue : '';
+      const key = `${projectSlug}\u0000${shortId}`;
+      if (!SEER_PROJECTS.some((project) => project.slug === projectSlug) || !listedIssueKeys.has(key)) {
+        sendJson(response, 404, { error: 'Load an unresolved issue from this project before requesting analysis.' });
+        return;
+      }
+      if (activeSeerAnalyses.has(key)) {
+        sendJson(response, 409, { error: 'Seer analysis is already running for this issue.' });
+        return;
+      }
+      const lastRun = lastSeerAnalysisAt.get(key) ?? 0;
+      if (Date.now() - lastRun < seerAnalysisCooldownMs) {
+        sendJson(response, 429, { error: 'Wait briefly before requesting another analysis for this issue.' });
+        return;
+      }
+
+      activeSeerAnalyses.add(key);
+      lastSeerAnalysisAt.set(key, Date.now());
+      try {
+        const result = await analyzeIssueWithSeer(projectSlug, shortId, executeSentryCli);
+        sendJson(response, 200, result);
+      } finally {
+        activeSeerAnalyses.delete(key);
+      }
+    } catch {
+      sendJson(response, 502, { error: 'Seer analysis failed. Check local Sentry CLI access and project setup.' });
+    }
+    return;
+  }
+
   if (request.method !== 'GET') {
     sendJson(response, 405, { error: 'Method not allowed' });
     return;
   }
 
   if (url.pathname === '/api/health') {
-    sendJson(response, 200, { ok: true, source: 'local Sentry Explore CLI' });
+    sendJson(response, 200, { ok: true, source: 'local Sentry Explore CLI', seerIssueAnalysis: true });
     return;
   }
 

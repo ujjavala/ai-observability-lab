@@ -19,13 +19,18 @@ A follow-up spans-only capture at **2026-12-26 07:14:44 UTC** adds Sentry-native
 
 ## Dashboard
 
-The dashboard queries Sentry's metrics and spans datasets independently and displays aggregate summaries only. If a custom metric series is absent, a matching span aggregate can fill the card with an explicit **Sentry spans** source label; it is never passed off as a custom metric. Span evidence includes Sentry's native failure aggregates, p50/p95 latency, and safe operation/error dimensions; missing data remains distinct from measured zero. It never sends a Sentry token, DSN, event payload, prompt, document, transcript, or model output to the browser.
+The dashboard queries Sentry's metrics and spans datasets independently. If a custom metric series is absent, a matching span aggregate can fill the card with an explicit **Sentry spans** source label; it is never passed off as a custom metric. Span evidence includes Sentry's native failure aggregates, p50/p95 latency, and safe operation/error dimensions; missing data remains distinct from measured zero. Sentry credentials never reach the browser.
+
+The **local dashboard** also has an explicit, per-issue Seer root-cause action. It loads only allowlisted issue metadata, requires confirmation before asking Seer to analyze an issue, renders the returned analysis as plain text, and does not store it. It calls `sentry issue explain` only; it does not start a Seer fix plan, generate code, or open a pull request. Issue context is sent to Sentry Seer when the user confirms. As of **2026-12-26**, the four projects returned no issue groups or error events and had no Seer repository mappings, so no Seer analysis has been run yet. Connecting each GitHub repository and obtaining a real issue are prerequisites for a source-grounded Seer investigation. The public Vercel API remains aggregate-only and does not expose issue or Seer actions.
+
+**Session Replay is not instrumented yet.** The safest candidate is a dedicated HumanLayer synthetic-only browser journey; PaceMate's speech/transcript UI is intentionally excluded from Replay until a separate privacy review and strict opt-in controls are in place.
 
 ### Local
 
 1. Authenticate the Sentry CLI at `$HOME/.local/bin/sentry` for organization `org-e1` and access to all four projects. Set `SENTRY_CLI_PATH` if it is installed elsewhere.
 2. Run `npm run dashboard`.
 3. Open `http://127.0.0.1:4173`; select a range or refresh.
+4. With the dashboard running, run `npm run capture:screenshots` from another terminal to refresh the Playwright PNGs used in [the challenge write-up](blog.md). This uses the installed Chrome browser.
 
 ### Public Vercel dashboard and API
 
@@ -40,6 +45,7 @@ The [native Sentry business dashboard](https://org-e1.sentry.io/dashboard/701350
 - [Methodology](docs/methodology.md) defines the shared metric contract, query rules, evidence classes, and comparability limits.
 - [Workloads](experiments/workloads.json) separates the earlier small runs from exact 100-workload windows and records their Sentry observations.
 - [Exact workload result](results/exact-workloads-2026-12-26.json), [rolling snapshot](results/rolling-24h-2026-12-26.json), and [historical snapshot](results/synthetic-live-2026-12-26.json) preserve distinct captures without overwriting history.
+- [Model/agent comparison pilots](results/model-comparison-pilots-2026-12-26.json) record six verified one-call synthetic runs separately from the 100-workload captures. Their single-sample latency values demonstrate instrumentation only; they are not a performance comparison.
 - [Advanced trace snapshot](results/advanced-trace-insights-2026-12-26.json) records the follow-up rolling-window failure, latency, and safe error-category aggregates.
 - [Result schema](results/schema.json) describes custom metrics, per-operation aggregates, span breakdowns, and sample counts.
 - [Challenge write-up](blog.md) compares how each architecture changes what Sentry can measure.

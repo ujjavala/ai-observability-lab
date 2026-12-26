@@ -85,6 +85,29 @@ test('HumanLayer span evidence remains live when its whole-agent metric series i
   assert.ok(plans.every((plan) => !plan.query.includes('sentry.environment:')));
 });
 
+test('HumanLayer displays an allowlisted local comparison model', async () => {
+  const result = await queryProject(humanlayer, '24h', async ({ dataset }) => (
+    dataset === 'tracemetrics'
+      ? [metricRow()]
+      : [{
+          'gen_ai.operation.type': 'ai_client',
+          'gen_ai.request.model': 'llama3.1:8b',
+          'span.status': 'ok',
+          'failure_rate()': 0,
+          'failure_count()': 0,
+          'count()': 1,
+          'p50(span.duration)': 500,
+          'p95(span.duration)': 500,
+          'sum(gen_ai.usage.input_tokens)': 100,
+          'sum(gen_ai.usage.output_tokens)': 20,
+        }]
+  ));
+
+  assert.equal(result.spanEvidence.breakdown[0].label, 'llama3.1:8b');
+  assert.equal(result.spanEvidence.breakdown[0].inputTokens, 100);
+  assert.equal(result.spanEvidence.breakdown[0].outputTokens, 20);
+});
+
 test('HumanLayer fills missing custom metric cards from separate aggregate span queries', async () => {
   const result = await queryProject(humanlayer, '24h', async ({ key }) => {
     if (key === 'metrics') return [metricRow()];
@@ -196,7 +219,7 @@ test('Haven includes GenAI stages separately from prediction spans', async () =>
   const result = await queryProject(haven, '24h', async ({ dataset }) => (
     dataset === 'spans'
       ? [
-          { 'span.op': 'gen_ai.chat', 'span.status': 'ok', 'tags[haven.operation,string]': 'grant_research', 'failure_rate()': 0, 'failure_count()': 0, 'count()': 3, 'p50(span.duration)': 800, 'p95(span.duration)': 1200, 'sum(gen_ai.usage.input_tokens)': 450, 'sum(gen_ai.usage.output_tokens)': 60 },
+          { 'span.op': 'gen_ai.chat', 'span.status': 'ok', 'tags[haven.operation,string]': 'grant_research', 'gen_ai.request.model': 'llama3.1:8b', 'failure_rate()': 0, 'failure_count()': 0, 'count()': 3, 'p50(span.duration)': 800, 'p95(span.duration)': 1200, 'sum(gen_ai.usage.input_tokens)': 450, 'sum(gen_ai.usage.output_tokens)': 60 },
           { 'span.op': 'haven.prediction', 'span.status': 'ok', 'tags[haven.operation,string]': 'fire_prediction', 'failure_rate()': 0, 'failure_count()': 0, 'count()': 7, 'p50(span.duration)': 30, 'p95(span.duration)': 40 },
         ]
       : []
@@ -213,6 +236,7 @@ test('Haven includes GenAI stages separately from prediction spans', async () =>
     ['Provider-reported output tokens', 60],
   ]);
   assert.equal(result.spanEvidence.breakdown[0].label, 'Grant research');
+  assert.equal(result.spanEvidence.breakdown[0].model, 'llama3.1:8b');
   assert.equal(result.spanEvidence.breakdown[0].inputTokens, 450);
 });
 

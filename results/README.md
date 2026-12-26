@@ -19,6 +19,16 @@ The [advanced span snapshot](advanced-trace-insights-2026-12-26.json) queries Se
 
 This is a new rolling-window capture, not a rewrite of the exact 100-workload records above. The dashboard labels p95 values with the span sample count and marks counts under 100 as underpowered.
 
+## Model/agent comparison pilots — captured 2026-12-26 10:18:31 UTC
+
+The separate [pilot snapshot](model-comparison-pilots-2026-12-26.json) contains six one-call synthetic runs: three HumanLayer agent-role/model calls, two Project Haven grant-research model calls, and one PaceMate speech-analysis call. Each record includes its exact UTC query window, harness status, Sentry span/metric counts, provider-reported token totals where available, and caveats. The `modelComparisonPilots` array in [the workload log](../experiments/workloads.json) points to this snapshot. Earlier exact 100-workload records remain unchanged.
+
+These are instrumentation pilots, not a benchmark. Each latency p95 is one observation; app routes, prompts, agent roles, and task boundaries differ. They cannot establish a model-speed, quality, cost, or Sentry-overhead comparison. No prompts, transcripts, or generated content were captured.
+
+## Seer issue readiness — checked 2026-12-26
+
+For `humanlayer`, `docgrity-vscode`, `project-haven`, and `pacemate`, the Sentry CLI returned no issue groups in the queried 90-day window; the corresponding Sentry Explore error-event aggregate query returned `count() = 0`. Each project's Seer repository-mapping endpoint returned an empty list. No issue was sent to Seer and no fix is claimed. The local dashboard now has an explicit, root-cause-only Seer action for a future real issue; it does not generate code changes or pull requests. The public Vercel API remains aggregate-only.
+
 ## Exact bounded workloads
 
 The four independent 100-workload windows, harness outcomes, and exact Explore results are recorded in [workloads.json](../experiments/workloads.json) and the [machine-readable exact-window record](exact-workloads-2026-12-26.json). Highlights:

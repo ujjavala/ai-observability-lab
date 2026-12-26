@@ -17,7 +17,7 @@ const SAFE_SPAN_STATUSES = new Set([
   'out_of_range', 'unimplemented', 'unavailable', 'data_loss', 'unauthenticated',
 ]);
 const SAFE_HUMANLAYER_DECISIONS = new Set(['approve', 'reject', 'escalate', 'abstain', 'veto', 'challenge']);
-const SAFE_HUMANLAYER_MODELS = new Set(['gemma2:2b', 'synthetic-smoke']);
+const SAFE_HUMANLAYER_MODELS = new Set(['gemma2:2b', 'llama3.1:8b', 'synthetic-smoke']);
 const SAFE_HUMANLAYER_TOOLS = new Set(['retrieve_security_policy']);
 const SAFE_DOCGRITY_ASSESSMENTS = new Set(['pair', 'duplicate', 'contradiction', 'open_question', 'issue_draft']);
 const SAFE_DOCGRITY_FAILURE_STAGES = new Set(['model_selection', 'send_request', 'stream_response', 'response_validation']);
@@ -30,7 +30,7 @@ const SAFE_HAVEN_FAILURE_STAGES = new Set([
   'feed_publish', 'persistence', 'event_publish', 'cancelled',
 ]);
 const SAFE_HAVEN_PROVIDERS = new Set(['ollama']);
-const SAFE_HAVEN_MODELS = new Set(['nous-hermes2']);
+const SAFE_HAVEN_MODELS = new Set(['nous-hermes2', 'llama3.1:8b']);
 const SAFE_PACEMATE_SPANS = new Set(['pacemate.speech_analysis', 'text_completion phi3']);
 const SAFE_PACEMATE_ERRORS = new Set([
   'timeout', 'request_error', 'http_4xx', 'http_5xx', 'invalid_response', 'unexpected_http_status',

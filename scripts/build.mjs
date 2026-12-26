@@ -10,6 +10,7 @@ await cp(join(root, 'dashboard', 'public'), output, { recursive: true });
 await mkdir(join(output, 'docs'), { recursive: true });
 await cp(join(root, 'experiments'), join(output, 'experiments'), { recursive: true });
 await cp(join(root, 'results'), join(output, 'results'), { recursive: true });
+await cp(join(root, 'screenshots'), join(output, 'screenshots'), { recursive: true });
 await copyFile(join(root, 'docs', 'methodology.md'), join(output, 'docs', 'methodology.md'));
 await copyFile(join(root, 'blog.md'), join(output, 'blog.md'));
 
