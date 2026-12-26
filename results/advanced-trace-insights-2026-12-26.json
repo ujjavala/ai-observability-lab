@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "capture": {
+    "capturedAt": "2026-12-26T07:14:44Z",
+    "source": "Sentry Explore spans dataset",
+    "environment": "Per-project; environment was not used as a filter.",
+    "workloadId": "rolling-24h-advanced-traces-2026-12-26T071444Z",
+    "applicationRevision": null,
+    "queryEvidence": "Fresh Sentry Explore span aggregates queried per project for the rolling previous 24 hours. Fields include failure_rate(), failure_count(), count(), p50(span.duration), p95(span.duration), and allowlisted operation/error dimensions. Metrics were not queried for this capture; no event payloads were queried or stored.",
+    "ingestion": []
+  },
+  "window": { "start": null, "end": null, "period": "24h", "timezone": "UTC" },
+  "projects": [
+    {
+      "slug": "humanlayer",
+      "operation": "Rolling agent, model-call, and tool span aggregates.",
+      "environment": null,
+      "queryFilter": "project:humanlayer gen_ai.operation.type:[agent,ai_client,tool]",
+      "metrics": [],
+      "traces": {
+        "state": "observed",
+        "environment": "development",
+        "operations": [
+          { "name": "security agent decision: approve", "count": 2, "durationP50Ms": 0.043392003, "durationP95Ms": 0.043869, "sampleCount": 2, "status": "ok", "failureCount": 0, "failureRate": 0 },
+          { "name": "provider model: synthetic-smoke", "count": 1, "durationP50Ms": 0.046015, "durationP95Ms": 0.046015, "sampleCount": 1, "status": "ok", "failureCount": 0, "failureRate": 0 },
+          { "name": "provider model: gemma2:2b", "count": 101, "durationP50Ms": 56838.797, "durationP95Ms": 65418.54, "sampleCount": 101, "status": "ok", "failureCount": 0, "failureRate": 0, "inputTokens": 109630, "outputTokens": 102230 },
+          { "name": "tool: retrieve_security_policy", "count": 101, "durationP50Ms": 0.01502, "durationP95Ms": 0.03920815, "sampleCount": 101, "status": "ok", "failureCount": 0, "failureRate": 0 },
+          { "name": "security agent decision: abstain", "count": 101, "durationP50Ms": 56839.95, "durationP95Ms": 65419.37, "sampleCount": 101, "status": "ok", "failureCount": 0, "failureRate": 0 }
+        ],
+        "signals": [
+          { "label": "Agent invocations", "value": 103, "unit": "spans" },
+          { "label": "Agent failure rate", "value": 0, "unit": "%", "sampleCount": 103, "failureCount": 0 },
+          { "label": "Provider model-call spans", "value": 102, "unit": "spans" },
+          { "label": "Model-call failure rate", "value": 0, "unit": "%", "sampleCount": 102, "failureCount": 0 },
+          { "label": "Tool invocations", "value": 101, "unit": "spans" },
+          { "label": "Tool failure rate", "value": 0, "unit": "%", "sampleCount": 101, "failureCount": 0 },
+          { "label": "Provider-reported input tokens", "value": 109630, "unit": "tokens" },
+          { "label": "Provider-reported output tokens", "value": 102230, "unit": "tokens" }
+        ],
+        "note": "Counts are grouped by span type and decision/model/tool label; they are not user-session counts. Token totals are provider-reported span attributes, not inferred cost."
+      }
+    },
+    {
+      "slug": "docgrity-vscode",
+      "operation": "Rolling editor-hosted scan spans and optional GenAI model spans.",
+      "environment": null,
+      "queryFilter": "project:docgrity-vscode (span.op:docgrity.scan OR span.op:gen_ai.chat)",
+      "metrics": [],
+      "traces": {
+        "state": "observed",
+        "environment": "vscode-extension",
+        "operations": [
+          { "name": "Docgrity scan", "count": 205, "durationP50Ms": 51.036537, "durationP95Ms": 80.018936, "sampleCount": 205, "status": "ok", "failureCount": 0, "failureRate": 0, "dimensions": { "engine": "no-agent", "scanStatus": "success", "findings": 406, "documents": 1117, "candidatePairs": 1015 } }
+        ],
+        "signals": [
+          { "label": "Scan spans", "value": 205, "unit": "spans" },
+          { "label": "Scan failure rate", "value": 0, "unit": "%", "sampleCount": 205, "failureCount": 0 },
+          { "label": "Findings surfaced", "value": 406, "unit": "findings" },
+          { "label": "Documents scanned", "value": 1117, "unit": "documents" },
+          { "label": "Candidate pairs evaluated", "value": 1015, "unit": "pairs" },
+          { "label": "Scan p50 duration", "value": 51.036537, "unit": "ms", "sampleCount": 205 },
+          { "label": "Scan p95 duration", "value": 80.018936, "unit": "ms", "sampleCount": 205 }
+        ],
+        "note": "No model span row was returned in this rolling window; all observed scans used explicit no-agent mode. The verified workload made no model calls."
+      }
+    },
+    {
+      "slug": "project-haven",
+      "operation": "Rolling prediction-stage spans plus a query for optional GenAI, workflow, and feed-publish spans.",
+      "environment": null,
+      "queryFilter": "project:project-haven (span.op:haven.prediction OR span.op:haven.ffdi OR span.op:haven.ml.inference OR span.op:gen_ai.chat OR span.op:haven.workflow OR span.op:haven.feed.publish)",
+      "metrics": [],
+      "traces": {
+        "state": "observed",
+        "environment": null,
+        "operations": [
+          { "name": "haven.ffdi", "count": 102, "durationP50Ms": 0.1660585, "durationP95Ms": 0.9010314, "sampleCount": 102, "status": "ok", "failureCount": 0, "failureRate": 0, "dimensions": { "operation": "ffdi_calculation" } },
+          { "name": "haven.prediction", "count": 100, "durationP50Ms": 39.25788, "durationP95Ms": 41.2575, "sampleCount": 100, "status": "ok", "failureCount": 0, "failureRate": 0, "dimensions": { "operation": "fire_prediction" } },
+          { "name": "haven.ml.inference", "count": 100, "durationP50Ms": 4.74298, "durationP95Ms": 6.2395334, "sampleCount": 100, "status": "ok", "failureCount": 0, "failureRate": 0, "dimensions": { "operation": "xgboost_prediction" } }
+        ],
+        "signals": [
+          { "label": "Prediction requests", "value": 100, "unit": "spans" },
+          { "label": "Prediction failure rate", "value": 0, "unit": "%", "sampleCount": 100, "failureCount": 0 },
+          { "label": "FFDI calculations", "value": 102, "unit": "spans" },
+          { "label": "FFDI failure rate", "value": 0, "unit": "%", "sampleCount": 102, "failureCount": 0 },
+          { "label": "XGBoost inferences", "value": 100, "unit": "spans" },
+          { "label": "XGBoost failure rate", "value": 0, "unit": "%", "sampleCount": 100, "failureCount": 0 }
+        ],
+        "note": "Every returned prediction stage had zero Sentry-reported failures. No GenAI span row was returned in this window; the measured stages are deterministic FFDI and conventional XGBoost."
+      }
+    },
+    {
+      "slug": "pacemate",
+      "operation": "Rolling Phoenix speech-analysis spans and local Ollama provider attempts grouped by safe error type/status.",
+      "environment": null,
+      "queryFilter": "project:pacemate (span.op:pacemate.speech_analysis OR span.op:\"text_completion phi3\")",
+      "metrics": [],
+      "traces": {
+        "state": "observed",
+        "environment": null,
+        "operations": [
+          { "name": "text_completion phi3 timeout", "count": 98, "durationP50Ms": 2002, "durationP95Ms": 2006.2001, "sampleCount": 98, "status": "internal_error", "failureCount": 98, "failureRate": 1, "dimensions": { "errorType": "timeout", "provider": "ollama", "model": "phi3" } },
+          { "name": "text_completion phi3 HTTP 500", "count": 2, "durationP50Ms": 24.999977, "durationP95Ms": 26.99995, "sampleCount": 2, "status": "internal_error", "failureCount": 2, "failureRate": 1, "dimensions": { "errorType": "http_5xx", "httpStatus": 500, "provider": "ollama", "model": "phi3" } },
+          { "name": "text_completion phi3 request error", "count": 2, "durationP50Ms": 16.000032, "durationP95Ms": 16.000032, "sampleCount": 2, "status": "internal_error", "failureCount": 2, "failureRate": 1, "dimensions": { "errorType": "request_error", "provider": "ollama", "model": "phi3" } },
+          { "name": "pacemate.speech_analysis", "count": 102, "durationP50Ms": 2002.0001, "durationP95Ms": 2007.4, "sampleCount": 102, "status": "ok", "failureCount": 0, "failureRate": 0, "dimensions": { "feedbackSource": "rule_based", "fallback": true } }
+        ],
+        "signals": [
+          { "label": "Provider attempts", "value": 102, "unit": "spans" },
+          { "label": "Provider failure rate", "value": 100, "unit": "%", "sampleCount": 102, "failureCount": 102 },
+          { "label": "Provider timeouts", "value": 98, "unit": "spans" },
+          { "label": "HTTP 500 failures", "value": 2, "unit": "spans" },
+          { "label": "Other request errors", "value": 2, "unit": "spans" },
+          { "label": "Application failure rate", "value": 0, "unit": "%", "sampleCount": 102, "failureCount": 0 },
+          { "label": "Rule-based fallback spans", "value": 102, "unit": "spans" },
+          { "label": "Fallback workflow failure rate", "value": 0, "unit": "%", "sampleCount": 102, "failureCount": 0 },
+          { "label": "Rule-based fallbacks", "value": 102, "unit": "fallbacks" }
+        ],
+        "note": "All 102 provider spans failed while all 102 outer application spans succeeded through the rule_based fallback. Provider p95 is failed-attempt duration, not successful inference latency. This rolling window includes independent workload and smoke/control activity; the two HTTP 500s and two request_error spans remain unexplained. The 15-second timeout field was added after this capture and is absent from these historical spans."
+      }
+    }
+  ],
+  "limitations": [
+    "This is a rolling 24-hour snapshot and includes independent workload and smoke/control activity; do not treat it as an exact workload count.",
+    "The four applications have different operation boundaries and are not an aligned performance benchmark.",
+    "Sentry's failure_rate() values are stored on a 0-to-1 scale; the dashboard converts them to percent and retains failure_count() as the numerator.",
+    "A span count is not substituted for a custom metric count, request count, or session count.",
+    "P95 values with fewer than 100 spans are underpowered for dashboard display; 100 is a reporting guard, not a statistical guarantee.",
+    "Only allowlisted aggregate fields are included. No prompts, outputs, documents, speech, postcodes, coordinates, identifiers, or raw exception text are stored.",
+    "Provider token counts are reported only where Sentry returned provider usage fields; no tokens or costs are inferred.",
+    "The HTTP 500 and request_error categories in PaceMate have no captured root cause in this evidence."
+  ]
+}

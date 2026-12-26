@@ -19,12 +19,35 @@ const SAFE_SPAN_STATUSES = new Set([
 const SAFE_HUMANLAYER_DECISIONS = new Set(['approve', 'reject', 'escalate', 'abstain', 'veto', 'challenge']);
 const SAFE_HUMANLAYER_MODELS = new Set(['gemma2:2b', 'synthetic-smoke']);
 const SAFE_HUMANLAYER_TOOLS = new Set(['retrieve_security_policy']);
+const SAFE_DOCGRITY_ASSESSMENTS = new Set(['pair', 'duplicate', 'contradiction', 'open_question', 'issue_draft']);
+const SAFE_DOCGRITY_FAILURE_STAGES = new Set(['model_selection', 'send_request', 'stream_response', 'response_validation']);
 const SAFE_HAVEN_OPERATIONS = new Set([
   'assistant_proxy', 'grant_research', 'fire_briefing_workflow', 'fire_briefing',
   'fire_prediction', 'ffdi_calculation', 'xgboost_prediction', 'feed_publish',
 ]);
-const SAFE_HAVEN_SPANS = new Set(['haven.prediction', 'haven.ffdi', 'haven.ml.inference']);
+const SAFE_HAVEN_FAILURE_STAGES = new Set([
+  'upstream_http', 'upstream_request', 'response_parse', 'model_unavailable',
+  'feed_publish', 'persistence', 'event_publish', 'cancelled',
+]);
+const SAFE_HAVEN_PROVIDERS = new Set(['ollama']);
+const SAFE_HAVEN_MODELS = new Set(['nous-hermes2']);
 const SAFE_PACEMATE_SPANS = new Set(['pacemate.speech_analysis', 'text_completion phi3']);
+const SAFE_PACEMATE_ERRORS = new Set([
+  'timeout', 'request_error', 'http_4xx', 'http_5xx', 'invalid_response', 'unexpected_http_status',
+]);
+const SAFE_PACEMATE_PROVIDERS = new Set(['ollama']);
+const SAFE_PACEMATE_MODELS = new Set(['phi3']);
+const SAFE_HAVEN_OPERATION_LABELS = new Map([
+  ['assistant_proxy', 'Assistant proxy'],
+  ['grant_research', 'Grant research'],
+  ['fire_briefing_workflow', 'Fire briefing workflow'],
+  ['fire_briefing', 'Fire briefing model call'],
+  ['fire_prediction', 'Prediction requests'],
+  ['ffdi_calculation', 'FFDI calculations'],
+  ['xgboost_prediction', 'XGBoost inferences'],
+  ['feed_publish', 'Feed publish'],
+]);
+const SAFE_HAVEN_GEN_AI_OPERATIONS = new Set(['assistant_proxy', 'grant_research', 'fire_briefing']);
 
 export const PROJECTS = Object.freeze([
   {
@@ -48,11 +71,26 @@ export const PROJECTS = Object.freeze([
       'gen_ai.tool.name',
       'humanlayer.agent.decision',
       'span.status',
+      'failure_rate()',
+      'failure_count()',
       'count()',
+      'p50(span.duration)',
+      'p95(span.duration)',
+      'gen_ai.system',
+      'sum(gen_ai.usage.input_tokens)',
+      'sum(gen_ai.usage.output_tokens)',
+    ],
+    spanSummaryQuery: 'project:humanlayer gen_ai.operation.type:[agent,ai_client,tool]',
+    spanSummaryFields: [
+      'gen_ai.operation.type',
+      'count()',
+      'p50(span.duration)',
       'p95(span.duration)',
       'sum(gen_ai.usage.input_tokens)',
       'sum(gen_ai.usage.output_tokens)',
     ],
+    retrySpanQuery: 'project:humanlayer gen_ai.operation.type:ai_client',
+    retrySpanFields: ['tags[humanlayer.retry.attempt,number]', 'count()'],
   },
   {
     slug: 'docgrity-vscode',
@@ -68,10 +106,19 @@ export const PROJECTS = Object.freeze([
     fallbacks: 'not-applicable',
     fallbackNote: 'No-agent mode is an explicit scan choice, not a model-failure fallback.',
     spanKind: 'docgrity',
-    spanQuery: 'project:docgrity-vscode span.op:docgrity.scan',
+    spanQuery: 'project:docgrity-vscode (span.op:docgrity.scan OR span.op:gen_ai.chat)',
     spanFields: [
+      'span.op',
+      'span.status',
+      'failure_rate()',
+      'failure_count()',
       'count()',
+      'p50(span.duration)',
       'p95(span.duration)',
+      'tags[docgrity.scan.engine,string]',
+      'tags[docgrity.scan.status,string]',
+      'tags[docgrity.failure.stage,string]',
+      'tags[docgrity.assessment.type,string]',
       'sum(tags[docgrity.scan.finding_count,number])',
       'sum(tags[docgrity.scan.document_count,number])',
       'sum(tags[docgrity.scan.pair_count,number])',
@@ -91,11 +138,27 @@ export const PROJECTS = Object.freeze([
     retryNote: 'The measured prediction path has no retry loop; fallback metrics cover the actual XGBoost-to-FFDI path.',
     fallbacks: 'instrumented',
     spanKind: 'haven',
-    spanQuery: 'project:project-haven (span.op:haven.prediction OR span.op:haven.ffdi OR span.op:haven.ml.inference)',
+    spanQuery: 'project:project-haven (span.op:haven.prediction OR span.op:haven.ffdi OR span.op:haven.ml.inference OR span.op:gen_ai.chat OR span.op:haven.workflow OR span.op:haven.feed.publish)',
+    fallbackSpanQuery: 'project:project-haven span.op:haven.prediction tags[haven.prediction.fallback,boolean]:true',
+    fallbackSpanFields: ['count()'],
     spanFields: [
       'span.op',
+      'span.status',
+      'failure_rate()',
+      'failure_count()',
       'count()',
+      'p50(span.duration)',
       'p95(span.duration)',
+      'tags[haven.operation,string]',
+      'tags[haven.operation.status,string]',
+      'tags[haven.failure.stage,string]',
+      'tags[haven.prediction.fallback,boolean]',
+      'http.response.status_code',
+      'gen_ai.operation.name',
+      'gen_ai.provider.name',
+      'gen_ai.request.model',
+      'sum(gen_ai.usage.input_tokens)',
+      'sum(gen_ai.usage.output_tokens)',
     ],
   },
   {
@@ -108,16 +171,31 @@ export const PROJECTS = Object.freeze([
     caveat: 'Provider-attempt failures, application span success, and rule-based fallbacks are separate signals.',
     requestDurationCaveat: 'PaceMate provider-attempt duration includes failed connections; it is not model inference time.',
     operations: 'instrumented',
-    retries: 'not-applicable',
-    retryNote: 'The current Ollama request path has no retry loop; failures use the separately instrumented rule-based fallback.',
+    retries: 'instrumented',
+    retryNote: 'A provider HTTP 5xx response gets one bounded retry; other failures or a failed retry use the rule-based fallback.',
     fallbacks: 'instrumented',
     spanKind: 'pacemate',
     spanQuery: 'project:pacemate (span.op:pacemate.speech_analysis OR span.op:"text_completion phi3")',
+    retrySpanQuery: 'project:pacemate span.op:"text_completion phi3"',
+    retrySpanFields: ['tags[pacemate.provider.attempt,number]', 'count()'],
     spanFields: [
       'span.op',
       'span.status',
+      'error.type',
+      'http.response.status_code',
+      'failure_rate()',
+      'failure_count()',
       'count()',
+      'p50(span.duration)',
       'p95(span.duration)',
+      'tags[pacemate.provider.attempt,number]',
+      'gen_ai.system',
+      'gen_ai.request.model',
+      'tags[pacemate.feedback.source,string]',
+      'tags[pacemate.ai.fallback,boolean]',
+      'tags[pacemate.provider.timeout_ms,number]',
+      'sum(gen_ai.usage.input_tokens)',
+      'sum(gen_ai.usage.output_tokens)',
     ],
   },
 ]);
@@ -212,14 +290,55 @@ function durationP95(row) {
   return finiteNumber(row?.['p95(span.duration)']);
 }
 
+function durationP50(row) {
+  return finiteNumber(row?.['p50(span.duration)']);
+}
+
+function safeHttpStatus(value) {
+  return Number.isInteger(value) && value >= 100 && value <= 599 ? value : null;
+}
+
+function failureRatePercent(row) {
+  const rate = finiteNumber(row?.['failure_rate()']);
+  return rate !== null && rate >= 0 && rate <= 1 ? rate * 100 : null;
+}
+
+function failureSignal(label, rows) {
+  const countRows = rows.map((row) => ({
+    count: finiteNumber(row?.['count()']),
+    failures: finiteNumber(row?.['failure_count()']),
+    rate: finiteNumber(row?.['failure_rate()']),
+  })).filter((row) => row.count !== null && row.count > 0 && row.failures !== null && row.failures >= 0);
+  const count = countRows.reduce((total, row) => total + row.count, 0);
+  const failures = countRows.reduce((total, row) => total + row.failures, 0);
+  if (count <= 0) return null;
+  const rateRows = countRows.filter((row) => row.rate !== null && row.rate >= 0 && row.rate <= 1);
+  const rateSampleCount = rateRows.reduce((total, row) => total + row.count, 0);
+  const weightedRates = rateRows.reduce((total, row) => {
+    return total + row.rate * row.count;
+  }, 0);
+  const nativeRateIsComplete = rateSampleCount === count;
+  return {
+    label,
+    value: Math.min(100, Math.max(0, (nativeRateIsComplete ? weightedRates / rateSampleCount : failures / count) * 100)),
+    unit: '%',
+    sampleCount: count,
+    failureCount: failures,
+  };
+}
+
 function evidenceRow(category, label, row, extra = {}, labelAllowlist, fallback = 'Other') {
+  const count = finiteNumber(row?.['count()']);
   return {
     category,
     label: safeLabel(label, labelAllowlist, fallback),
-    count: finiteNumber(row?.['count()']),
+    count,
+    durationP50Ms: durationP50(row),
     durationP95Ms: durationP95(row),
-    sampleCount: finiteNumber(row?.['count()']),
+    sampleCount: count,
     status: safeLabel(row?.['span.status'], SAFE_SPAN_STATUSES, 'unknown'),
+    failureCount: finiteNumber(row?.['failure_count()']),
+    failureRate: failureRatePercent(row),
     ...extra,
   };
 }
@@ -230,8 +349,11 @@ function buildHumanLayerEvidence(rows) {
   const toolRows = rows.filter((row) => row['gen_ai.operation.type'] === 'tool');
   const signals = [
     signal('Agent invocations', spanCount(agentRows), 'spans'),
+    failureSignal('Agent failure rate', agentRows),
     signal('Provider model-call spans', spanCount(modelRows), 'spans'),
+    failureSignal('Model-call failure rate', modelRows),
     signal('Tool invocations', spanCount(toolRows), 'spans'),
+    failureSignal('Tool failure rate', toolRows),
     signal('Provider-reported input tokens', sumRows(modelRows, 'sum(gen_ai.usage.input_tokens)'), 'tokens'),
     signal('Provider-reported output tokens', sumRows(modelRows, 'sum(gen_ai.usage.output_tokens)'), 'tokens'),
   ].filter(Boolean);
@@ -266,40 +388,100 @@ function buildHumanLayerEvidence(rows) {
 }
 
 function buildDocgrityEvidence(rows) {
-  const count = spanCount(rows);
-  const sample = rows.length === 1 ? rows[0] : null;
+  const scanRows = rows.filter((row) => row['span.op'] === 'docgrity.scan');
+  const modelRows = rows.filter((row) => row['span.op'] === 'gen_ai.chat');
+  const singleScanRow = scanRows.length === 1 ? scanRows[0] : null;
   const signals = [
-    signal('Scan spans', count, 'spans'),
-    signal('Findings surfaced', sumRows(rows, 'sum(tags[docgrity.scan.finding_count,number])'), 'findings'),
-    signal('Documents scanned', sumRows(rows, 'sum(tags[docgrity.scan.document_count,number])'), 'documents'),
-    signal('Candidate pairs evaluated', sumRows(rows, 'sum(tags[docgrity.scan.pair_count,number])'), 'pairs'),
-    signal('Scan p95 duration', durationP95(sample), 'ms', count, true),
+    signal('Scan spans', spanCount(scanRows), 'spans'),
+    failureSignal('Scan failure rate', scanRows),
+    signal('Findings surfaced', sumRows(scanRows, 'sum(tags[docgrity.scan.finding_count,number])'), 'findings'),
+    signal('Documents scanned', sumRows(scanRows, 'sum(tags[docgrity.scan.document_count,number])'), 'documents'),
+    signal('Candidate pairs evaluated', sumRows(scanRows, 'sum(tags[docgrity.scan.pair_count,number])'), 'pairs'),
+    signal('Scan p95 duration', durationP95(singleScanRow), 'ms', finiteNumber(singleScanRow?.['count()']), true),
+    signal('Provider model-call spans', spanCount(modelRows), 'spans'),
+    failureSignal('Model-call failure rate', modelRows),
   ].filter(Boolean);
-  return { signals, breakdown: [] };
+  const scanBreakdown = scanRows.map((row) => evidenceRow(
+    'Scan engine',
+    row['tags[docgrity.scan.engine,string]'],
+    row,
+    {
+      scanStatus: safeLabel(row['tags[docgrity.scan.status,string]'], new Set(['started', 'success', 'partial_failure', 'error']), 'unknown'),
+    },
+    new Set(['ai', 'no-agent']),
+    'Other engine',
+  ));
+  const modelBreakdown = modelRows.map((row) => {
+    const assessment = row['tags[docgrity.assessment.type,string]'];
+    const label = SAFE_DOCGRITY_ASSESSMENTS.has(assessment)
+      ? assessment
+      : 'Model request';
+    return evidenceRow(
+      'Model assessment',
+      label,
+      row,
+      {
+        failureStage: safeLabel(row['tags[docgrity.failure.stage,string]'], SAFE_DOCGRITY_FAILURE_STAGES, ''),
+      },
+      SAFE_DOCGRITY_ASSESSMENTS,
+      'Model request',
+    );
+  });
+  const allNoAgent = scanRows.length > 0 && scanRows.every((row) => row['tags[docgrity.scan.engine,string]'] === 'no-agent');
+  const notes = modelRows.length > 0
+    ? []
+    : [allNoAgent
+      ? 'No model spans were returned; the observed scans used explicit no-agent mode.'
+      : 'No model spans were returned for this project and window.'];
+  return { signals, breakdown: [...scanBreakdown, ...modelBreakdown], notes };
 }
 
 function buildHavenEvidence(rows) {
-  const labels = new Map([
-    ['haven.prediction', 'Prediction requests'],
-    ['haven.ffdi', 'FFDI calculations'],
-    ['haven.ml.inference', 'XGBoost inferences'],
-  ]);
-  const signals = rows.map((row) => {
-    const operation = row['span.op'];
-    const label = labels.get(operation);
-    return label ? signal(label, finiteNumber(row['count()']), 'spans') : null;
-  }).filter(Boolean);
-  const stageRows = rows.map((row) => evidenceRow(
-    'Span stage',
-    row['span.op'],
-    row,
-    {},
-    SAFE_HAVEN_SPANS,
-    'Other stage',
-  ));
+  const rowsForOperation = (operation) => rows.filter((row) => row['tags[haven.operation,string]'] === operation);
+  const signals = [
+    ...[
+      ['fire_prediction', 'Prediction requests'],
+      ['ffdi_calculation', 'FFDI calculations'],
+      ['xgboost_prediction', 'XGBoost inferences'],
+    ].map(([operation, label]) => signal(label, spanCount(rowsForOperation(operation)), 'spans')),
+    ...[
+      ['fire_prediction', 'Prediction failure rate'],
+      ['ffdi_calculation', 'FFDI failure rate'],
+      ['xgboost_prediction', 'XGBoost failure rate'],
+    ].map(([operation, label]) => failureSignal(label, rowsForOperation(operation))),
+    signal('GenAI requests', spanCount(rows.filter((row) => SAFE_HAVEN_GEN_AI_OPERATIONS.has(row['tags[haven.operation,string]']))), 'spans'),
+    failureSignal('GenAI failure rate', rows.filter((row) => SAFE_HAVEN_GEN_AI_OPERATIONS.has(row['tags[haven.operation,string]']))),
+    signal('Provider-reported input tokens', sumRows(rows, 'sum(gen_ai.usage.input_tokens)'), 'tokens'),
+    signal('Provider-reported output tokens', sumRows(rows, 'sum(gen_ai.usage.output_tokens)'), 'tokens'),
+  ].filter(Boolean);
+  const stageRows = rows.map((row) => {
+    const operation = row['tags[haven.operation,string]'];
+    const genAi = SAFE_HAVEN_GEN_AI_OPERATIONS.has(operation);
+    const operationLabel = SAFE_HAVEN_OPERATION_LABELS.get(operation) ?? 'Other stage';
+    return evidenceRow(
+      genAi ? 'GenAI request' : 'Workflow stage',
+      operationLabel,
+      row,
+      {
+        failureStage: safeLabel(row['tags[haven.failure.stage,string]'], SAFE_HAVEN_FAILURE_STAGES, ''),
+        httpStatus: safeHttpStatus(row['http.response.status_code']),
+        fallbackSelected: row['tags[haven.prediction.fallback,boolean]'] === true,
+        provider: safeLabel(row['gen_ai.provider.name'], SAFE_HAVEN_PROVIDERS, ''),
+        model: safeLabel(row['gen_ai.request.model'], SAFE_HAVEN_MODELS, ''),
+        inputTokens: finiteNumber(row['sum(gen_ai.usage.input_tokens)']),
+        outputTokens: finiteNumber(row['sum(gen_ai.usage.output_tokens)']),
+      },
+      new Set(SAFE_HAVEN_OPERATION_LABELS.values()),
+      'Other stage',
+    );
+  });
+  const notes = rows.some((row) => SAFE_HAVEN_GEN_AI_OPERATIONS.has(row['tags[haven.operation,string]']))
+    ? []
+    : ['No GenAI span rows were returned for this window; the prediction stages are deterministic FFDI and conventional XGBoost.'];
   return {
     signals,
     breakdown: stageRows,
+    notes,
   };
 }
 
@@ -317,21 +499,45 @@ function buildHavenOperationMetrics(rows) {
 function buildPaceMateEvidence(rows) {
   const applicationRows = rows.filter((row) => row['span.op'] === 'pacemate.speech_analysis');
   const providerRows = rows.filter((row) => row['span.op'] === 'text_completion phi3');
-  const failedProviderRows = providerRows.filter((row) => row['span.status'] === 'internal_error');
+  const fallbackRows = applicationRows.filter((row) => row['tags[pacemate.ai.fallback,boolean]'] === true);
   const signals = [
     signal('Speech-analysis spans', spanCount(applicationRows), 'spans'),
     signal('Provider-attempt spans', spanCount(providerRows), 'spans'),
-    signal('Failed provider spans', spanCount(failedProviderRows), 'spans'),
+    failureSignal('Application failure rate', applicationRows),
+    failureSignal('Provider failure rate', providerRows),
+    signal('Rule-based fallback spans', spanCount(fallbackRows), 'spans'),
+    failureSignal('Fallback workflow failure rate', fallbackRows),
+    signal('Provider-reported input tokens', sumRows(providerRows, 'sum(gen_ai.usage.input_tokens)'), 'tokens'),
+    signal('Provider-reported output tokens', sumRows(providerRows, 'sum(gen_ai.usage.output_tokens)'), 'tokens'),
   ].filter(Boolean);
-  const breakdown = rows.map((row) => evidenceRow(
-    'Application/provider span',
-    row['span.op'],
+  const applicationBreakdown = applicationRows.map((row) => evidenceRow(
+    'Application workflow',
+    'pacemate.speech_analysis',
     row,
     {},
     SAFE_PACEMATE_SPANS,
     'Other operation',
   ));
-  return { signals, breakdown };
+  const providerBreakdown = providerRows.map((row) => {
+    const errorType = safeLabel(row['error.type'], SAFE_PACEMATE_ERRORS, 'Other provider error');
+    return evidenceRow(
+      'Provider attempt',
+      errorType,
+      row,
+      {
+        errorType,
+        httpStatus: safeHttpStatus(row['http.response.status_code']),
+        provider: safeLabel(row['gen_ai.system'], SAFE_PACEMATE_PROVIDERS, ''),
+        model: safeLabel(row['gen_ai.request.model'], SAFE_PACEMATE_MODELS, ''),
+        timeoutMs: finiteNumber(row['tags[pacemate.provider.timeout_ms,number]']),
+        inputTokens: finiteNumber(row['sum(gen_ai.usage.input_tokens)']),
+        outputTokens: finiteNumber(row['sum(gen_ai.usage.output_tokens)']),
+      },
+      SAFE_PACEMATE_ERRORS,
+      'Other provider error',
+    );
+  });
+  return { signals, breakdown: [...applicationBreakdown, ...providerBreakdown] };
 }
 
 function buildEvidence(project, rows, queryFailed) {
@@ -340,12 +546,177 @@ function buildEvidence(project, rows, queryFailed) {
   if (project.spanKind === 'docgrity') evidence = buildDocgrityEvidence(rows);
   if (project.spanKind === 'haven') evidence = buildHavenEvidence(rows);
   if (project.spanKind === 'pacemate') evidence = buildPaceMateEvidence(rows);
+  const modelRows = rows.filter((row) => {
+    if (project.spanKind === 'humanlayer') return row['gen_ai.operation.type'] === 'ai_client';
+    if (project.spanKind === 'docgrity') return row['span.op'] === 'gen_ai.chat';
+    if (project.spanKind === 'haven') return SAFE_HAVEN_GEN_AI_OPERATIONS.has(row['tags[haven.operation,string]']);
+    if (project.spanKind === 'pacemate') return row['span.op'] === 'text_completion phi3';
+    return false;
+  });
   return {
     status: queryFailed ? 'unavailable' : rows.length > 0 ? 'observed' : 'no-data',
     source: 'Sentry spans dataset',
     signals: evidence.signals,
     breakdown: evidence.breakdown,
+    modelActivity: queryFailed
+      ? { status: 'unavailable', note: 'Model-span activity could not be queried.' }
+      : modelRows.length > 0
+        ? { status: 'observed', note: 'GenAI model spans were returned for this window.' }
+        : { status: 'no-data', note: 'No GenAI model spans were returned for this window.' },
+    notes: evidence.notes ?? [],
   };
+}
+
+function buildSpanMetricEvidence(project, summaryRows, retryRows, fallbackRows, queryErrors) {
+  const evidence = {};
+
+  if (project.spanKind === 'humanlayer' && !queryErrors.spanSummary) {
+    const agentRows = summaryRows.filter((row) => row['gen_ai.operation.type'] === 'agent');
+    const modelRows = summaryRows.filter((row) => row['gen_ai.operation.type'] === 'ai_client');
+    const agentCount = spanCount(agentRows);
+    const modelCount = spanCount(modelRows);
+
+    if (agentRows.length === 1 && agentCount !== null) {
+      evidence.operations = {
+        value: agentCount,
+        label: 'Agent spans',
+        source: 'Sentry spans',
+        detail: 'Agent invocation count from Sentry spans.',
+        description: 'Sentry agent-span count; separate from the missing custom operations metric series.',
+      };
+      const operationP95 = singleAggregate(agentRows, 'p95(span.duration)');
+      if (operationP95 !== null) {
+        evidence.p95OperationDurationMs = {
+          value: operationP95,
+          sampleCount: agentCount,
+          label: 'Agent span p95',
+          source: 'Sentry spans',
+          detail: `${agentCount} agent spans in the percentile query.`,
+          description: 'Sentry p95 for agent spans; separate from the missing custom operation-duration metric.',
+        };
+      }
+    }
+
+    if (modelRows.length === 1 && modelCount !== null) {
+      evidence.aiRequests = {
+        value: modelCount,
+        label: 'Model-call spans',
+        source: 'Sentry spans',
+        preferred: true,
+        detail: 'Model-call count from Sentry spans.',
+        description: 'Sentry model-call span count; separate from custom AI-request metric observations.',
+      };
+      const modelP95 = singleAggregate(modelRows, 'p95(span.duration)');
+      if (modelP95 !== null) {
+        evidence.p95DurationMs = {
+          value: modelP95,
+          sampleCount: modelCount,
+          label: 'Model span p95',
+          source: 'Sentry spans',
+          detail: `${modelCount} model-call spans in the percentile query.`,
+          description: 'Sentry p95 for model-call spans; separate from the custom AI-request-duration metric.',
+        };
+      }
+      const inputTokens = sumRows(modelRows, 'sum(gen_ai.usage.input_tokens)');
+      const outputTokens = sumRows(modelRows, 'sum(gen_ai.usage.output_tokens)');
+      if (inputTokens !== null && outputTokens !== null) {
+        evidence.reportedTokens = {
+          value: inputTokens + outputTokens,
+          label: 'Reported tokens (span usage)',
+          source: 'Sentry spans',
+          inputTokens,
+          outputTokens,
+          detail: `${inputTokens} input · ${outputTokens} output tokens reported on model spans.`,
+          description: `Provider-reported model-span usage: ${inputTokens} input and ${outputTokens} output tokens; separate from the custom token metric.`,
+        };
+      }
+    }
+  }
+
+  if (project.spanKind === 'humanlayer' && !queryErrors.spanRetries && retryRows.length > 0) {
+    const attemptRows = retryRows.filter((row) => {
+      const attempt = finiteNumber(row['tags[humanlayer.retry.attempt,number]']);
+      const count = finiteNumber(row['count()']);
+      return Number.isInteger(attempt) && attempt >= 1 && count !== null && count >= 0;
+    });
+    if (attemptRows.length === retryRows.length) {
+      const attemptsObserved = sumRows(attemptRows, 'count()');
+      const retriesObserved = attemptRows
+        .filter((row) => row['tags[humanlayer.retry.attempt,number]'] > 1)
+        .reduce((total, row) => total + row['count()'], 0);
+      if (attemptsObserved !== null) {
+        evidence.retries = {
+          value: retriesObserved,
+          sampleCount: attemptsObserved,
+          label: 'Retries (span attempts)',
+          source: 'Sentry spans',
+          detail: `${retriesObserved} retry attempts across ${attemptsObserved} model-call spans.`,
+          description: `${retriesObserved} retry attempts across ${attemptsObserved} model-call spans, derived from the explicit attempt attribute.`,
+        };
+      }
+    }
+  }
+
+  if (project.spanKind === 'pacemate' && !queryErrors.spanRetries && retryRows.length > 0) {
+    const attemptRows = retryRows.filter((row) => {
+      const attempt = finiteNumber(row['tags[pacemate.provider.attempt,number]']);
+      const count = finiteNumber(row['count()']);
+      return Number.isInteger(attempt) && attempt >= 1 && count !== null && count >= 0;
+    });
+    if (attemptRows.length === retryRows.length) {
+      const attemptsObserved = sumRows(attemptRows, 'count()');
+      const retriesObserved = attemptRows
+        .filter((row) => row['tags[pacemate.provider.attempt,number]'] > 1)
+        .reduce((total, row) => total + row['count()'], 0);
+      if (attemptsObserved !== null) {
+        evidence.retries = {
+          value: retriesObserved,
+          sampleCount: attemptsObserved,
+          label: 'Retries (span attempts)',
+          source: 'Sentry spans',
+          detail: `${retriesObserved} retry attempts across ${attemptsObserved} provider-attempt spans.`,
+          description: `${retriesObserved} retry attempts across ${attemptsObserved} provider spans, derived from the explicit attempt attribute.`,
+        };
+      }
+    }
+  }
+
+  if (project.spanKind === 'haven' && !queryErrors.fallbackSpans && fallbackRows.length === 1) {
+    const fallbackCount = finiteNumber(fallbackRows[0]['count()']);
+    if (fallbackCount !== null) {
+      evidence.fallbacks = {
+        value: fallbackCount,
+        label: 'Fallback spans',
+        source: 'Sentry spans',
+        detail: `${fallbackCount} prediction spans matched the explicit fallback=true filter.`,
+        description: 'Count from an explicit Sentry filter for prediction spans tagged as fallback; separate from the custom fallback metric.',
+      };
+    }
+  }
+
+  return evidence;
+}
+
+function buildSpanMetricEvidenceStatus(project, queryResults, evidence) {
+  const statusFor = (queryKey, evidenceKey) => {
+    if (queryResults[queryKey]?.error) return 'unavailable';
+    return Number.isFinite(evidence[evidenceKey]?.value) ? 'observed' : 'no-data';
+  };
+  if (project.spanKind === 'humanlayer') {
+    return {
+      aiRequests: statusFor('spanSummary', 'aiRequests'),
+      p95DurationMs: statusFor('spanSummary', 'p95DurationMs'),
+      operations: statusFor('spanSummary', 'operations'),
+      p95OperationDurationMs: statusFor('spanSummary', 'p95OperationDurationMs'),
+      reportedTokens: statusFor('spanSummary', 'reportedTokens'),
+      retries: statusFor('spanRetries', 'retries'),
+    };
+  }
+  if (project.spanKind === 'pacemate') {
+    return { retries: statusFor('spanRetries', 'retries') };
+  }
+  if (project.spanKind === 'haven') return { fallbacks: statusFor('fallbackSpans', 'fallbacks') };
+  return {};
 }
 
 function noDataProject(project, error) {
@@ -365,7 +736,16 @@ function noDataProject(project, error) {
     fallbackNote: project.fallbackNote,
     status: 'unavailable',
     metricStatus: 'unavailable',
-    spanEvidence: { status: 'unavailable', source: 'Sentry spans dataset', signals: [], breakdown: [] },
+    spanEvidence: {
+      status: 'unavailable',
+      source: 'Sentry spans dataset',
+      signals: [],
+      breakdown: [],
+      modelActivity: { status: 'unavailable', note: 'Model-span activity could not be queried.' },
+      notes: [],
+    },
+    spanMetricEvidence: {},
+    spanMetricEvidenceStatus: {},
     operationBreakdown: [],
     metrics: emptyMetrics(),
     source: 'Sentry Explore metrics and spans datasets',
@@ -391,6 +771,15 @@ export async function queryProject(project, period, queryFn) {
       query: project.spanQuery,
     },
   ];
+  for (const [key, query, fields] of [
+    ['spanSummary', project.spanSummaryQuery, project.spanSummaryFields],
+    ['spanRetries', project.retrySpanQuery, project.retrySpanFields],
+    ['fallbackSpans', project.fallbackSpanQuery, project.fallbackSpanFields],
+  ]) {
+    if (query && fields?.length) {
+      plans.push({ key, project: project.slug, dataset: 'spans', fields, query });
+    }
+  }
   const settled = await Promise.all(plans.map(async (plan) => {
     try {
       const rows = await queryFn({
@@ -399,6 +788,7 @@ export async function queryProject(project, period, queryFn) {
         fields: plan.fields,
         query: plan.query,
         period,
+        key: plan.key,
       });
       return { key: plan.key, rows };
     } catch {
@@ -408,17 +798,34 @@ export async function queryProject(project, period, queryFn) {
   const result = Object.fromEntries(settled.map(({ key, ...value }) => [key, value]));
   const metricRows = result.metrics?.rows ?? [];
   const spanRows = result.spans?.rows ?? [];
+  const spanSummaryRows = result.spanSummary?.rows ?? [];
+  const retryRows = result.spanRetries?.rows ?? [];
+  const fallbackRows = result.fallbackSpans?.rows ?? [];
   const metrics = result.metrics?.error ? emptyMetrics() : aggregateMetrics(metricRows, metricFields);
   const metricHasData = hasMetricValue(metrics);
   const operationBreakdown = project.spanKind === 'haven' && !result.metrics?.error
     ? buildHavenOperationMetrics(metricRows)
     : [];
   const spanEvidence = buildEvidence(project, spanRows, result.spans?.error === true);
+  const spanMetricEvidence = buildSpanMetricEvidence(
+    project,
+    spanSummaryRows,
+    retryRows,
+    fallbackRows,
+    {
+      spanSummary: result.spanSummary?.error === true,
+      spanRetries: result.spanRetries?.error === true,
+      fallbackSpans: result.fallbackSpans?.error === true,
+    },
+  );
+  const spanMetricEvidenceStatus = buildSpanMetricEvidenceStatus(project, result, spanMetricEvidence);
   const spanHasData = spanEvidence.status === 'observed';
   const metricFailed = result.metrics?.error === true;
   const spanFailed = result.spans?.error === true;
-  const anyQueryFailed = metricFailed || spanFailed;
-  const hasData = metricHasData || spanHasData || operationBreakdown.length > 0;
+  const spanMetricEvidenceFailed = Object.values(spanMetricEvidenceStatus).some((state) => state === 'unavailable');
+  const anyQueryFailed = metricFailed || spanFailed || spanMetricEvidenceFailed;
+  const spanMetricHasData = Object.values(spanMetricEvidence).some((item) => Number.isFinite(item.value));
+  const hasData = metricHasData || spanHasData || spanMetricHasData || operationBreakdown.length > 0;
   const status = anyQueryFailed
     ? hasData ? 'partial' : 'unavailable'
     : hasData ? 'live' : 'no-data';
@@ -440,6 +847,8 @@ export async function queryProject(project, period, queryFn) {
     status,
     metricStatus: metricFailed ? 'unavailable' : metricHasData ? 'observed' : 'no-data',
     spanEvidence,
+    spanMetricEvidence,
+    spanMetricEvidenceStatus,
     operationBreakdown,
     metrics,
     source: 'Sentry Explore metrics and spans datasets',

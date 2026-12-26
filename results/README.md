@@ -1,6 +1,6 @@
 # Results
 
-## Latest rolling snapshot — captured 2026-12-26 02:38:24.449 UTC
+## Earlier rolling snapshot — captured 2026-12-26 02:38:24.449 UTC
 
 The [machine-readable record](rolling-24h-2026-12-26.json) contains the live Explore aggregates, exact query filters, sample counts, separate metric/span rows, and limitations. This is a relative previous-24-hour window, not a set of isolated runs.
 
@@ -12,6 +12,12 @@ The [machine-readable record](rolling-24h-2026-12-26.json) contains the live Exp
 | PaceMate | 102 provider attempts, 102 failed provider spans, 102 fallbacks, and 101 whole-operation metric samples. | The provider p95 (about 2,004 ms) is failed-connection time, not model inference latency. The exact 100-call run is documented separately. |
 
 No missing values are treated as zero. HumanLayer span token totals are provider-reported; Docgrity has no token exposure through `vscode.lm`; PaceMate's latest rolling query returned no token total. Haven's prediction path is deterministic FFDI plus conventional XGBoost, not GenAI.
+
+## Advanced trace capture — captured 2026-12-26 07:14:44 UTC
+
+The [advanced span snapshot](advanced-trace-insights-2026-12-26.json) queries Sentry's native `failure_rate()` and `failure_count()` together with p50/p95 latency and allowlisted error/operation dimensions. In the rolling window, Docgrity and Haven's measured deterministic paths had zero reported failures; HumanLayer's agent/model/tool span groups also had zero reported failures. PaceMate's 102 provider attempts were all failed (98 timeouts, 2 HTTP 500s, 2 request errors), while 102 outer operations succeeded through the rule-based fallback. The HTTP 500 and request errors remain unexplained.
+
+This is a new rolling-window capture, not a rewrite of the exact 100-workload records above. The dashboard labels p95 values with the span sample count and marks counts under 100 as underpowered.
 
 ## Exact bounded workloads
 
@@ -30,7 +36,7 @@ These are not aligned windows or comparable task units. PaceMate's application-l
 
 ## Interpretation rules
 
-The [schema](schema.json) describes exact UTC windows, rolling snapshots, metrics, operation-grouped p95s, span breakdowns, and sample counts. Keep these states distinct:
+The [schema](schema.json) describes exact UTC windows, rolling snapshots, metrics, operation-grouped p95s, span breakdowns, failure-rate/count aggregates, and sample counts. Keep these states distinct:
 
 - `observed`: a non-null Sentry value was returned.
 - `zero-observed`: Sentry explicitly returned numeric zero for a present series.

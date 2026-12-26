@@ -2,9 +2,9 @@
 
 A Sentry comparison across four applications with different work boundaries: HumanLayer agent runs, Docgrity editor scans, Project Haven prediction stages, and PaceMate real-time speech analysis.
 
-## Latest verified evidence
+## Rolling-window evidence
 
-Fresh Sentry Explore aggregates were captured at **2026-12-26 02:38:24 UTC** for the rolling previous 24 hours. Exact bounded workload results are recorded separately in [the workload log](experiments/workloads.json); the historical small-run snapshot is preserved unchanged.
+The metrics-and-spans snapshot below was captured at **2026-12-26 02:38:24 UTC** for the rolling previous 24 hours. Exact bounded workload results are recorded separately in [the workload log](experiments/workloads.json); the historical small-run snapshot is preserved unchanged.
 
 | Application | Rolling 24-hour Sentry result | What it means |
 |---|---|---|
@@ -15,9 +15,11 @@ Fresh Sentry Explore aggregates were captured at **2026-12-26 02:38:24 UTC** for
 
 See [the rolling-window record](results/rolling-24h-2026-12-26.json) for exact query metadata and all returned summaries. Rolling totals include independent workload and smoke/control activity; they are not isolated workload counts. No production traffic, comparative quality, cost, or reliability claim is made.
 
+A follow-up spans-only capture at **2026-12-26 07:14:44 UTC** adds Sentry-native failure rates/counts, p50/p95 latency, and safe error categories. It confirms the PaceMate provider failures split into 98 timeouts, 2 HTTP 500s, and 2 request errors while the outer fallback workflow succeeded; see [the advanced trace snapshot](results/advanced-trace-insights-2026-12-26.json). This is still a rolling window, not an isolated workload result. Since that capture, PaceMate was changed to retry one HTTP 5xx once after 100 ms; a new bounded workload is needed to verify the behavior.
+
 ## Dashboard
 
-The dashboard queries Sentry's metrics and spans datasets independently and displays aggregate summaries only. It never sends a Sentry token, DSN, event payload, prompt, document, transcript, or model output to the browser. Missing data stays distinct from a measured zero.
+The dashboard queries Sentry's metrics and spans datasets independently and displays aggregate summaries only. If a custom metric series is absent, a matching span aggregate can fill the card with an explicit **Sentry spans** source label; it is never passed off as a custom metric. Span evidence includes Sentry's native failure aggregates, p50/p95 latency, and safe operation/error dimensions; missing data remains distinct from measured zero. It never sends a Sentry token, DSN, event payload, prompt, document, transcript, or model output to the browser.
 
 ### Local
 
@@ -38,6 +40,7 @@ The [native Sentry business dashboard](https://org-e1.sentry.io/dashboard/701350
 - [Methodology](docs/methodology.md) defines the shared metric contract, query rules, evidence classes, and comparability limits.
 - [Workloads](experiments/workloads.json) separates the earlier small runs from exact 100-workload windows and records their Sentry observations.
 - [Exact workload result](results/exact-workloads-2026-12-26.json), [rolling snapshot](results/rolling-24h-2026-12-26.json), and [historical snapshot](results/synthetic-live-2026-12-26.json) preserve distinct captures without overwriting history.
+- [Advanced trace snapshot](results/advanced-trace-insights-2026-12-26.json) records the follow-up rolling-window failure, latency, and safe error-category aggregates.
 - [Result schema](results/schema.json) describes custom metrics, per-operation aggregates, span breakdowns, and sample counts.
 - [Challenge write-up](blog.md) compares how each architecture changes what Sentry can measure.
 

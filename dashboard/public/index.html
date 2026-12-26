@@ -4,7 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0c1110" />
     <title>AI Observability Lab · Sentry metrics</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/dashboard.css" />
     <script type="module" src="/app.js"></script>
   </head>
@@ -12,7 +14,13 @@
     <div class="shell">
       <header class="topbar">
         <a class="brand" href="/" aria-label="AI Observability Lab home">
-          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+              <circle cx="14" cy="14" r="10" opacity=".55" />
+              <ellipse cx="14" cy="14" rx="10" ry="4.5" transform="rotate(-35 14 14)" />
+              <circle cx="20.5" cy="7.5" r="1.5" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
           <span>AI OBSERVABILITY LAB</span>
         </a>
         <div class="topbar-right">
@@ -40,9 +48,9 @@
         </section>
 
         <section class="summary-strip" aria-label="Metric definitions">
-          <div class="summary-item"><span class="summary-value">04</span><span class="summary-label">independent Sentry projects</span></div>
-          <div class="summary-item"><span class="summary-value">01</span><span class="summary-label">shared metric contract</span></div>
-          <div class="summary-item"><span class="summary-value">0</span><span class="summary-label">invented observations</span></div>
+          <div class="summary-item"><span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span class="summary-value">04</span><span class="summary-label">independent Sentry projects</span></div>
+          <div class="summary-item"><span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></span><span class="summary-value">01</span><span class="summary-label">shared metric contract</span></div>
+          <div class="summary-item"><span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.4 3.2 7.6 7.5 9.5 4.3-1.9 7.5-5.1 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="summary-value">0</span><span class="summary-label">invented observations</span></div>
           <div class="summary-meta"><span class="live-pulse"></span><span id="updated-at">Connecting to Sentry…</span></div>
         </section>
 
@@ -54,6 +62,7 @@
           <div class="controls">
             <label class="select-wrap">
               <span class="sr-only">Time range</span>
+              <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
               <select id="period">
                 <option value="1h">Last hour</option>
                 <option value="24h" selected>Last 24 hours</option>
@@ -61,25 +70,42 @@
                 <option value="30d">Last 30 days</option>
               </select>
             </label>
-            <button id="refresh" type="button"><span aria-hidden="true">↻</span> Refresh</button>
+            <button id="refresh" type="button"><svg class="control-icon refresh-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M19 12a7 7 0 0 0-12-4L5 10M4 17v-5h5"/><path d="M5 12a7 7 0 0 0 12 4l2-2"/></svg><span>Refresh</span></button>
           </div>
         </section>
 
         <div id="notice" class="notice" role="status" hidden></div>
+        <section class="project-filter" aria-label="Filter projects">
+          <div class="filter-intro">
+            <span class="filter-kicker">PROJECT VIEW</span>
+            <span class="filter-explainer">Focus on observed failures or instrumentation gaps.</span>
+          </div>
+          <div class="filter-options" role="group" aria-label="Project filters">
+            <button class="filter-button" type="button" data-project-filter="all" aria-pressed="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              All projects <span class="filter-count" id="all-project-count">4</span>
+            </button>
+            <button class="filter-button" type="button" data-project-filter="attention" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.3 2.8 17.2A2 2 0 0 0 4.5 20h15a2 2 0 0 0 1.7-2.8L13.7 4.3a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3h.01"/></svg>
+              Needs attention <span class="filter-count" id="attention-project-count">—</span>
+            </button>
+          </div>
+        </section>
         <section id="projects" class="project-grid" aria-label="Project metrics" aria-live="polite">
           <div class="loading-card"><span class="spinner"></span><span>Querying Sentry projects…</span></div>
         </section>
+        <p id="filter-empty" class="filter-empty" role="status" hidden>No projects match this filter.</p>
 
         <section class="metric-notes">
           <div class="section-heading">
-            <div><p class="eyebrow">READING THE NUMBERS</p><h2>Same metrics, different systems.</h2></div>
-            <p>These are operational signals, not model-quality scores. See the methodology for the controlled workloads and limitations.</p>
+            <div><p class="eyebrow">SENTRY METRICS + TRACES</p><h2>Same signals, different systems.</h2></div>
+            <p>Custom metrics show app-emitted counts; Sentry spans add failure rates, latency distributions, status, and safe operation context. None of these are model-quality scores.</p>
           </div>
           <div class="note-grid">
-            <article class="note-card"><span class="note-index">01</span><h3>AI request attempts</h3><p>Counts provider calls, including attempts that fail before a retry. The denominator is not a user session or successful task.</p></article>
-            <article class="note-card"><span class="note-index">02</span><h3>p95 request duration</h3><p>Computed from Sentry distributions when enough samples exist. Empty or undersampled series stay unavailable.</p></article>
-            <article class="note-card"><span class="note-index">03</span><h3>Reported tokens</h3><p>Sum of provider-reported input and output counts only. No count means unavailable—not zero. Docgrity's model API exposes none.</p></article>
-            <article class="note-card"><span class="note-index">04</span><h3>Retries & fallbacks</h3><p>Shown only where the app instruments a real retry or fallback path. Uninstrumented is distinct from zero observed.</p></article>
+            <article class="note-card"><span class="note-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><span class="note-index">01 / COUNTS</span><h3>AI request attempts</h3><p>Counts provider calls, including attempts that fail before a retry. The denominator is not a user session or successful task.</p></article>
+            <article class="note-card"><span class="note-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6m-3 0v3"/></svg></span><span class="note-index">02 / LATENCY</span><h3>Latency distributions</h3><p>Span p50 and p95 describe separate workload boundaries. p95 is hidden below 100 samples; the threshold is not a statistical guarantee.</p></article>
+            <article class="note-card"><span class="note-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></span><span class="note-index">03 / USAGE</span><h3>Reported tokens</h3><p>Sum of provider-reported input and output counts only. No count means unavailable—not zero. Docgrity's model API exposes none.</p></article>
+            <article class="note-card"><span class="note-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10.3 4.3 2.8 17.2A2 2 0 0 0 4.5 20h15a2 2 0 0 0 1.7-2.8L13.7 4.3a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3h.01"/></svg></span><span class="note-index">04 / RECOVERY</span><h3>Failure rate & recovery</h3><p>Sentry's failure aggregates and safe error categories distinguish a failed provider attempt from an application workflow that completed through fallback.</p></article>
           </div>
         </section>
 

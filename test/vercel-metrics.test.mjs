@@ -62,7 +62,7 @@ test('uses fixed project scopes, aggregate fields, and a bearer token without re
 
   assert.equal(response.status, 200);
   assert.equal(body.projects.length, 4);
-  assert.equal(calls.length, 8);
+  assert.equal(calls.length, 12);
   assert.ok(calls.every(({ url }) => url.origin === 'https://de.sentry.io'));
   assert.ok(calls.every(({ url }) => url.pathname === '/api/0/organizations/org-e1/events/'));
   assert.ok(calls.every(({ url }) => ['humanlayer', 'docgrity-vscode', 'project-haven', 'pacemate'].includes(url.searchParams.get('project'))));
@@ -71,6 +71,9 @@ test('uses fixed project scopes, aggregate fields, and a bearer token without re
   assert.ok(calls.some(({ url }) => url.searchParams.get('dataset') === 'tracemetrics'));
   assert.ok(calls.some(({ url }) => url.searchParams.get('dataset') === 'spans'));
   assert.ok(calls.every(({ url }) => url.searchParams.getAll('field').length > 0));
+  assert.ok(calls.some(({ url }) => url.searchParams.getAll('field').includes('tags[humanlayer.retry.attempt,number]')));
+  assert.ok(calls.some(({ url }) => url.searchParams.getAll('field').includes('tags[pacemate.provider.attempt,number]')));
+  assert.ok(calls.some(({ url }) => url.searchParams.get('query')?.includes('haven.prediction.fallback,boolean]:true')));
   assert.ok(!responseText.includes('test-only-secret'));
   assert.match(response.headers.get('Cache-Control'), /s-maxage=15/);
 });

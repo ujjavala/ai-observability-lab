@@ -4,16 +4,49 @@ const periodSelect = document.querySelector('#period');
 const refreshButton = document.querySelector('#refresh');
 const updatedAt = document.querySelector('#updated-at');
 const sourceState = document.querySelector('#source-state');
+const filterEmpty = document.querySelector('#filter-empty');
+const allProjectCount = document.querySelector('#all-project-count');
+const attentionProjectCount = document.querySelector('#attention-project-count');
+const projectFilterButtons = [...document.querySelectorAll('[data-project-filter]')];
 const MIN_P95_SAMPLES = 100;
+let activeProjectFilter = 'all';
+
+const ICON_PATHS = Object.freeze({
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  gauge: '<path d="M12 14 16 10"/><path d="M20.2 16a9 9 0 1 0-16.4 0"/><path d="M4.5 18h15"/><circle cx="12" cy="14" r="1"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6m-3 0v3"/>',
+  tokens: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
+  retry: '<path d="M20 7v5h-5"/><path d="M19 12a7 7 0 0 0-12-4L5 10M4 17v-5h5"/><path d="M5 12a7 7 0 0 0 12 4l2-2"/>',
+  shield: '<path d="M12 3 4.5 6v5.5c0 4.4 3.2 7.6 7.5 9.5 4.3-1.9 7.5-5.1 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/>',
+  network: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
+  scan: '<path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M4 12h16"/>',
+  fire: '<path d="M12 22c4.4 0 7-2.7 7-6.3 0-2.3-1.2-4.1-3.4-6.7-.2 2.2-1.5 3.4-2.7 3.7C13.7 9 11.6 5.8 8.3 3 8.8 7.5 5 9.8 5 14.8 5 19 7.8 22 12 22Z"/><path d="M12 22c-1.5-.8-2.2-2-2.2-3.4 0-1.2.7-2.3 2-3.7.1 1.1.7 1.8 1.5 2.1"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>',
+  alert: '<path d="M10.3 4.3 2.8 17.2A2 2 0 0 0 4.5 20h15a2 2 0 0 0 1.7-2.8L13.7 4.3a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3h.01"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+});
+
+const PROJECT_ICONS = Object.freeze({
+  humanlayer: 'network',
+  'docgrity-vscode': 'scan',
+  'project-haven': 'fire',
+  pacemate: 'mic',
+});
+
+function iconMarkup(name, className = '') {
+  const iconClass = className ? ` class="${className}"` : '';
+  return `<svg${iconClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICON_PATHS[name] ?? ICON_PATHS.activity}</svg>`;
+}
 
 const METRICS = [
-  { key: 'aiRequests', label: 'AI request attempts', format: (value) => formatInteger(value) },
-  { key: 'p95DurationMs', label: 'p95 AI latency', format: (value) => `${formatNumber(value, 1)} ms` },
-  { key: 'operations', label: 'Operations', format: (value) => formatInteger(value) },
-  { key: 'p95OperationDurationMs', label: 'p95 operation duration', format: (value) => `${formatNumber(value, 1)} ms` },
-  { key: 'reportedTokens', label: 'Reported tokens', format: (value) => formatInteger(value) },
-  { key: 'retries', label: 'Retries', format: (value) => formatInteger(value) },
-  { key: 'fallbacks', label: 'Fallbacks', format: (value) => formatInteger(value) },
+  { key: 'aiRequests', label: 'AI request attempts', icon: 'activity', format: (value) => formatInteger(value) },
+  { key: 'p95DurationMs', label: 'p95 AI latency', icon: 'gauge', format: (value) => `${formatNumber(value, 1)} ms` },
+  { key: 'operations', label: 'Operations', icon: 'layers', format: (value) => formatInteger(value) },
+  { key: 'p95OperationDurationMs', label: 'p95 operation duration', icon: 'timer', format: (value) => `${formatNumber(value, 1)} ms` },
+  { key: 'reportedTokens', label: 'Reported tokens', icon: 'tokens', format: (value) => formatInteger(value) },
+  { key: 'retries', label: 'Retries', icon: 'retry', format: (value) => formatInteger(value) },
+  { key: 'fallbacks', label: 'Fallbacks', icon: 'shield', format: (value) => formatInteger(value) },
 ];
 
 function formatInteger(value) {
@@ -24,9 +57,33 @@ function formatNumber(value, maximumFractionDigits = 2) {
   return new Intl.NumberFormat(undefined, { maximumFractionDigits }).format(value);
 }
 
+function formatDuration(value) {
+  return `${formatNumber(value, value < 1 ? 3 : 1)} ms`;
+}
+
 function emptyValue(project, metric) {
   if (metric.key === 'reportedTokens' && project.tokenAvailability === 'unavailable') {
     return 'Unavailable';
+  }
+  if (project.metricStatus === 'unavailable') return 'Query unavailable';
+  if (project.spanMetricEvidenceStatus?.[metric.key] === 'unavailable') return 'Query unavailable';
+  if (
+    ['aiRequests', 'p95DurationMs', 'reportedTokens'].includes(metric.key) &&
+    project.spanEvidence?.status === 'observed' &&
+    project.spanEvidence?.modelActivity?.status === 'no-data'
+  ) {
+    return 'No GenAI spans';
+  }
+  if (
+    metric.key === 'reportedTokens' &&
+    project.tokenAvailability === 'reported-only' &&
+    project.spanEvidence?.modelActivity?.status === 'observed'
+  ) {
+    return 'Not reported';
+  }
+  if (project.spanMetricEvidenceStatus?.[metric.key] === 'no-data') {
+    if (metric.key === 'retries') return 'No retry evidence';
+    return 'No supplemental span data';
   }
   if (
     (metric.key === 'operations' || metric.key === 'p95OperationDurationMs') &&
@@ -52,16 +109,47 @@ function emptyValue(project, metric) {
   if (metric.key === 'fallbacks' && project.fallbacks === 'not-applicable') {
     return 'Not applicable';
   }
-  if (project.metricStatus === 'unavailable') return 'Query unavailable';
+  if (project.spanEvidence?.status === 'observed') {
+    return 'No matching series';
+  }
   return project.status === 'unavailable' ? 'Unavailable' : 'No data';
 }
 
 function metricDescription(project, metric) {
+  const hasMetricValue = typeof project.metrics?.[metric.key] === 'number' && Number.isFinite(project.metrics[metric.key]);
+  const spanMetric = project.spanMetricEvidence?.[metric.key];
+  const useSpanMetric = Number.isFinite(spanMetric?.value) && (!hasMetricValue || spanMetric.preferred === true);
   if (metric.key === 'reportedTokens' && project.tokenAvailability === 'unavailable') {
     return project.tokenCaveat ?? 'Provider token usage is unavailable on this path.';
   }
+  if (useSpanMetric) {
+    const queryNote = project.metricStatus === 'unavailable'
+      ? ' The custom metric query was unavailable.'
+      : '';
+    const metricNote = hasMetricValue && spanMetric.preferred === true
+      ? ` The custom metric query separately returned ${formatInteger(project.metrics[metric.key])}.`
+      : '';
+    return `${spanMetric.description ?? spanMetric.detail ?? 'This value is derived from Sentry spans.'}${metricNote}${queryNote}`;
+  }
+  if (!hasMetricValue && project.spanMetricEvidenceStatus?.[metric.key] === 'unavailable') {
+    return 'The supplemental Sentry spans query was unavailable; no value was substituted.';
+  }
+  if (!hasMetricValue && project.spanMetricEvidenceStatus?.[metric.key] === 'no-data') {
+    if (metric.key === 'retries') {
+      return 'No retry metric series or usable typed attempt-tag span aggregate was returned for this window; no zero is inferred.';
+    }
+    return 'No supplemental Sentry span aggregate was returned for this signal; no zero was inferred.';
+  }
   if (project.metricStatus === 'unavailable') {
     return project.metricError ?? 'Metric query unavailable; no value was substituted.';
+  }
+  if (
+    !hasMetricValue &&
+    ['aiRequests', 'p95DurationMs', 'reportedTokens'].includes(metric.key) &&
+    project.spanEvidence?.status === 'observed' &&
+    project.spanEvidence?.modelActivity?.status === 'no-data'
+  ) {
+    return project.spanEvidence.modelActivity.note ?? 'No GenAI model spans were returned for this project and window.';
   }
   if (metric.key === 'reportedTokens') return project.tokenCaveat ?? project.caveat;
   if (metric.key === 'retries' && project.retries === 'not-applicable') {
@@ -87,6 +175,9 @@ function metricDescription(project, metric) {
   if (metric.key === 'fallbacks' && project.fallbacks === 'not-instrumented') {
     return 'This application does not currently emit the shared fallback metric.';
   }
+  if (!hasMetricValue && project.spanEvidence?.status === 'observed') {
+    return 'No matching custom metric series was returned for this signal. Span counts are not substituted for metric counts.';
+  }
   if (metric.key === 'p95DurationMs' || metric.key === 'p95OperationDurationMs') {
     return `Sentry p95 is hidden below ${MIN_P95_SAMPLES} samples; the threshold is a reporting guard, not a statistical guarantee.`;
   }
@@ -95,20 +186,26 @@ function metricDescription(project, metric) {
 
 function metricMarkup(project, metric) {
   const value = project.metrics?.[metric.key];
-  const isObserved = typeof value === 'number' && Number.isFinite(value);
+  const hasMetricValue = typeof value === 'number' && Number.isFinite(value);
+  const spanMetric = project.spanMetricEvidence?.[metric.key];
+  const useSpanMetric = Number.isFinite(spanMetric?.value) && (!hasMetricValue || spanMetric.preferred === true);
+  const effectiveValue = useSpanMetric ? spanMetric.value : value;
+  const isObserved = hasMetricValue || useSpanMetric;
   const isAiP95 = metric.key === 'p95DurationMs';
   const isOperationP95 = metric.key === 'p95OperationDurationMs';
-  const sampleCount = isAiP95
-    ? project.metrics?.aiRequestSamples
-    : isOperationP95
-      ? project.metrics?.operationSamples
-      : undefined;
+  const sampleCount = useSpanMetric
+    ? spanMetric.sampleCount
+    : isAiP95
+      ? project.metrics?.aiRequestSamples
+      : isOperationP95
+        ? project.metrics?.operationSamples
+        : undefined;
   const isP95 = isAiP95 || isOperationP95;
   const isUnderpowered = isObserved && isP95 && (!Number.isInteger(sampleCount) || sampleCount < MIN_P95_SAMPLES);
   const display = isUnderpowered
     ? `Underpowered · n=${Number.isInteger(sampleCount) ? formatInteger(sampleCount) : 'unavailable'}`
     : isObserved
-      ? `${metric.format(value)}${isP95 ? ` · n=${formatInteger(sampleCount)}` : ''}`
+      ? `${metric.format(effectiveValue)}${isP95 ? ` · n=${formatInteger(sampleCount)}` : ''}`
       : emptyValue(project, metric);
   const title = metricDescription(project, metric);
   const groupedP95 =
@@ -120,8 +217,9 @@ function metricMarkup(project, metric) {
   const valueClass = isObserved && !isUnderpowered ? 'metric-value' : 'metric-value unavailable';
   return `
     <div class="metric" title="${escapeHtml(title)}">
-      <p class="metric-label">${escapeHtml(metric.label)}</p>
+      <p class="metric-label">${iconMarkup(metric.icon, 'metric-icon')}<span>${escapeHtml(metric.label)}</span></p>
       <p class="${valueClass}">${escapeHtml(displayValue)}</p>
+      ${useSpanMetric ? `<p class="metric-origin">${escapeHtml(spanMetric.source ?? 'Sentry spans')} · ${escapeHtml(spanMetric.label ?? 'Span evidence')}</p>` : ''}
     </div>`;
 }
 
@@ -135,8 +233,10 @@ function displaySignal(signal) {
       : 'unavailable';
     return `Underpowered p95 · n=${sample}`;
   }
-  const value = signal.unit === 'ms'
-    ? `${formatNumber(signal.value, 1)} ms`
+  const value = signal.unit === '%'
+    ? `${formatNumber(signal.value, 1)}%${Number.isFinite(signal.failureCount) ? ` failed ${formatInteger(signal.failureCount)}` : ''}`
+    : signal.unit === 'ms'
+    ? formatDuration(signal.value)
     : `${formatInteger(signal.value)} ${signal.unit}`;
   const sample = Number.isInteger(signal.sampleCount) ? ` · n=${formatInteger(signal.sampleCount)}` : '';
   return `${value}${sample}`;
@@ -146,20 +246,34 @@ function evidenceRowMarkup(row) {
   const count = Number.isFinite(row.count) ? formatInteger(row.count) : 'No count';
   const sampleCount = Number.isInteger(row.sampleCount) ? ` · n=${formatInteger(row.sampleCount)}` : '';
   const hasP95 = Number.isFinite(row.durationP95Ms);
+  const hasP50 = Number.isFinite(row.durationP50Ms);
   const hasEnoughSamples = Number.isInteger(row.sampleCount) && row.sampleCount >= MIN_P95_SAMPLES;
   const duration = hasP95 && hasEnoughSamples
-    ? `${formatNumber(row.durationP95Ms, 1)} ms p95${sampleCount}`
+    ? `${formatDuration(row.durationP95Ms)} p95${sampleCount}`
     : hasP95
       ? `Underpowered p95${sampleCount || ' · n=unavailable'}`
       : 'p95 unavailable';
+  const median = hasP50 ? `${formatDuration(row.durationP50Ms)} p50` : '';
   const status = row.status && row.status !== 'unknown' ? ` · ${row.status}` : '';
+  const failureRate = Number.isFinite(row.failureRate) ? ` (${formatNumber(row.failureRate, 1)}%)` : '';
+  const failures = Number.isFinite(row.failureCount)
+    ? ` · failed ${formatInteger(row.failureCount)}${failureRate}`
+    : '';
+  const httpStatus = Number.isInteger(row.httpStatus) ? ` · HTTP ${row.httpStatus}` : '';
+  const failureStage = row.failureStage ? ` · ${row.failureStage}` : '';
+  const scanStatus = row.scanStatus ? ` · scan ${row.scanStatus}` : '';
+  const fallback = row.fallbackSelected ? ' · fallback selected' : '';
+  const provider = row.provider ? ` · ${row.provider}` : '';
+  const model = row.model ? ` / ${row.model}` : '';
+  const timeout = Number.isFinite(row.timeoutMs) ? ` · timeout ${formatInteger(row.timeoutMs)} ms` : '';
+  const rowState = Number.isFinite(row.failureCount) && row.failureCount > 0 ? 'error' : 'ok';
   const usage = Number.isFinite(row.inputTokens) || Number.isFinite(row.outputTokens)
     ? `<span class="evidence-usage">Input ${Number.isFinite(row.inputTokens) ? formatInteger(row.inputTokens) : '—'} · output ${Number.isFinite(row.outputTokens) ? formatInteger(row.outputTokens) : '—'} tokens</span>`
     : '';
   return `
-    <div class="evidence-row">
+    <div class="evidence-row" data-state="${rowState}">
       <div><span class="evidence-category">${escapeHtml(row.category)}</span><strong>${escapeHtml(row.label)}</strong></div>
-      <span class="evidence-detail">${escapeHtml(count)}${escapeHtml(status)}<br />${escapeHtml(duration)}</span>
+      <span class="evidence-detail">${escapeHtml(count)}${escapeHtml(status)}${escapeHtml(failures)}${escapeHtml(httpStatus)}${escapeHtml(failureStage)}${escapeHtml(scanStatus)}${escapeHtml(fallback)}${escapeHtml(provider)}${escapeHtml(model)}${escapeHtml(timeout)}<br />${escapeHtml(median ? `${median} · ` : '')}${escapeHtml(duration)}</span>
       ${usage}
     </div>`;
 }
@@ -182,13 +296,46 @@ function evidenceMarkup(project) {
   const metricRows = project.operationBreakdown?.length
     ? `<div class="evidence-subsection"><h4>Custom operation metrics</h4><div class="evidence-list">${project.operationBreakdown.map(evidenceRowMarkup).join('')}</div></div>`
     : '';
+  const notes = evidence.notes?.length
+    ? evidence.notes
+    : evidence.status === 'observed' && evidence.modelActivity?.status === 'no-data'
+      ? [evidence.modelActivity.note]
+      : [];
+  const noteMarkup = notes.map((note) => `<p class="evidence-note">${escapeHtml(note)}</p>`).join('');
   return `
     <section class="evidence-block" aria-label="${escapeHtml(project.name)} span evidence">
-      <div class="evidence-heading"><span>Span evidence</span><span data-state="${escapeHtml(evidence.status)}">${escapeHtml(stateLabel)}</span></div>
-      ${signals}
-      ${spanRows}
-      ${metricRows}
+      <details class="evidence-disclosure">
+        <summary class="evidence-heading">
+          <span class="evidence-heading-title">${iconMarkup('activity', 'evidence-title-icon')}Span evidence</span>
+          <span class="evidence-heading-state"><span data-state="${escapeHtml(evidence.status)}">${escapeHtml(stateLabel)}</span>${iconMarkup('chevron', 'disclosure-chevron')}</span>
+        </summary>
+        <div class="evidence-content">
+          ${signals}
+          ${spanRows}
+          ${noteMarkup}
+          ${metricRows}
+        </div>
+      </details>
     </section>`;
+}
+
+function projectNeedsAttention(project) {
+  const queryUnavailable =
+    project.status === 'partial' ||
+    project.status === 'unavailable' ||
+    project.status === 'no-data' ||
+    project.metricStatus === 'unavailable' ||
+    project.spanEvidence?.status === 'unavailable' ||
+    Object.values(project.spanMetricEvidenceStatus ?? {}).includes('unavailable');
+  const hasObservedFailures = project.spanEvidence?.signals?.some((signal) => (
+    signal.unit === '%' && Number.isFinite(signal.value) && signal.value > 0
+  ));
+  const retryEvidenceMissing =
+    project.retries === 'instrumented' &&
+    project.spanMetricEvidenceStatus?.retries === 'no-data' &&
+    !Number.isFinite(project.metrics?.retries);
+
+  return queryUnavailable || hasObservedFailures || retryEvidenceMissing;
 }
 
 function projectMarkup(project) {
@@ -209,14 +356,22 @@ function projectMarkup(project) {
     unavailable: 'query unavailable',
   }[project.spanEvidence?.status] ?? 'unknown';
   const caveat = project.error ?? project.caveat;
+  const needsAttention = projectNeedsAttention(project);
+  const projectIcon = PROJECT_ICONS[project.slug] ?? 'activity';
   return `
-    <article class="project-card" data-state="${escapeHtml(project.status)}">
+    <article class="project-card" data-project="${escapeHtml(project.slug)}" data-state="${escapeHtml(project.status)}" data-attention="${needsAttention}">
       <div class="project-head">
-        <div>
-          <h2 class="project-name">${escapeHtml(project.name)}</h2>
-          <p class="project-shape">${escapeHtml(project.shape)}</p>
+        <div class="project-identity">
+          <span class="project-avatar" data-project="${escapeHtml(project.slug)}">${iconMarkup(projectIcon, 'project-avatar-icon')}</span>
+          <div>
+            <h2 class="project-name">${escapeHtml(project.name)}</h2>
+            <p class="project-shape">${escapeHtml(project.shape)}</p>
+          </div>
         </div>
-        <span class="status" data-state="${escapeHtml(project.status)}">${escapeHtml(statusLabel)}</span>
+        <div class="project-badges">
+          <span class="status" data-state="${escapeHtml(project.status)}">${escapeHtml(statusLabel)}</span>
+          ${needsAttention ? `<span class="attention-badge" title="Observed failure or incomplete telemetry evidence">${iconMarkup('alert', 'attention-icon')}Review</span>` : ''}
+        </div>
       </div>
       <p class="dataset-state">Metrics: ${escapeHtml(metricStateLabel)} <span aria-hidden="true">·</span> spans: ${escapeHtml(spanStateLabel)}</p>
       <div class="metric-grid" aria-label="${escapeHtml(project.name)} metrics">
@@ -242,6 +397,9 @@ function escapeHtml(value) {
 
 function render(data) {
   projectsRoot.innerHTML = data.projects.map(projectMarkup).join('');
+  allProjectCount.textContent = formatInteger(data.projects.length);
+  attentionProjectCount.textContent = formatInteger(data.projects.filter(projectNeedsAttention).length);
+  applyProjectFilter();
   const hasUnavailable = data.projects.some((project) => project.status === 'unavailable' || project.status === 'partial');
   const hasNoData = data.projects.some((project) => project.status === 'no-data');
   const hasLiveData = data.projects.some((project) => project.status === 'live' || project.status === 'partial');
@@ -258,7 +416,10 @@ function render(data) {
     sourceState.lastElementChild.textContent = 'LIVE AGGREGATES + SPANS';
   }
 
-  const hasQueryErrors = data.projects.some((project) => project.metricStatus === 'unavailable' || project.spanEvidence?.status === 'unavailable');
+  const hasQueryErrors = data.projects.some((project) =>
+    project.metricStatus === 'unavailable' ||
+    project.spanEvidence?.status === 'unavailable' ||
+    Object.values(project.spanMetricEvidenceStatus ?? {}).includes('unavailable'));
   if (hasQueryErrors) {
     notice.textContent = 'One or more Sentry datasets could not be queried. Available metrics and spans remain visible; unavailable values are not substituted.';
     notice.hidden = false;
@@ -273,10 +434,24 @@ function render(data) {
   updatedAt.textContent = `Updated ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })} · ${data.period}`;
 }
 
+function applyProjectFilter() {
+  const cards = [...projectsRoot.querySelectorAll('.project-card')];
+  let visibleCount = 0;
+  for (const card of cards) {
+    const show = activeProjectFilter === 'all' || card.dataset.attention === 'true';
+    card.hidden = !show;
+    if (show) visibleCount += 1;
+  }
+  filterEmpty.hidden = visibleCount > 0 || cards.length === 0;
+  for (const button of projectFilterButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.projectFilter === activeProjectFilter));
+  }
+}
+
 async function loadMetrics(force = false) {
   refreshButton.disabled = true;
-  const originalLabel = refreshButton.innerHTML;
-  refreshButton.innerHTML = '<span aria-hidden="true">↻</span> Loading';
+  const refreshLabel = refreshButton.querySelector('span');
+  if (refreshLabel) refreshLabel.textContent = 'Loading';
   try {
     const params = new URLSearchParams({ period: periodSelect.value });
     if (force) params.set('refresh', '1');
@@ -293,13 +468,22 @@ async function loadMetrics(force = false) {
     notice.textContent = 'The local dashboard server could not return metrics. Check the server output; Sentry credentials are never sent to this page.';
     notice.hidden = false;
     updatedAt.textContent = 'Sentry data unavailable';
+    allProjectCount.textContent = '0';
+    attentionProjectCount.textContent = '0';
+    filterEmpty.hidden = true;
     projectsRoot.innerHTML = '<div class="loading-card">No values loaded. No synthetic numbers are displayed.</div>';
   } finally {
     refreshButton.disabled = false;
-    refreshButton.innerHTML = originalLabel;
+    if (refreshLabel) refreshLabel.textContent = 'Refresh';
   }
 }
 
 periodSelect.addEventListener('change', () => loadMetrics(true));
 refreshButton.addEventListener('click', () => loadMetrics(true));
+for (const button of projectFilterButtons) {
+  button.addEventListener('click', () => {
+    activeProjectFilter = button.dataset.projectFilter;
+    applyProjectFilter();
+  });
+}
 void loadMetrics();

@@ -5,6 +5,6 @@
   "scripts": {
     "dashboard": "node dashboard/server.mjs",
     "build": "node scripts/build.mjs",
-    "check": "node --check dashboard/data.mjs && node --check dashboard/server.mjs && node --check dashboard/public/app.js && node --check api/metrics.mjs && node --check scripts/build.mjs && node --test test/*.test.mjs && node --input-type=module -e \"import { readFileSync } from 'node:fs'; for (const file of ['vercel.json', 'experiments/workloads.json', 'results/schema.json', 'results/synthetic-live-2026-12-25.json', 'results/synthetic-live-2026-12-26.json', 'results/rolling-24h-2026-12-26.json', 'results/exact-workloads-2026-12-26.json']) JSON.parse(readFileSync(file, 'utf8'));\""
+    "check": "node --check dashboard/data.mjs && node --check dashboard/server.mjs && node --check dashboard/public/app.js && node --check api/metrics.mjs && node --check scripts/build.mjs && node --test test/*.test.mjs && node --input-type=module -e \"import { readFileSync } from 'node:fs'; for (const file of ['vercel.json', 'experiments/workloads.json', 'results/schema.json', 'results/synthetic-live-2026-12-25.json', 'results/synthetic-live-2026-12-26.json', 'results/rolling-24h-2026-12-26.json', 'results/exact-workloads-2026-12-26.json', 'results/advanced-trace-insights-2026-12-26.json']) JSON.parse(readFileSync(file, 'utf8'));\""
   }
 }
