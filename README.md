@@ -25,9 +25,11 @@ The dashboard queries Sentry's metrics and spans datasets independently and disp
 2. Run `npm run dashboard`.
 3. Open `http://127.0.0.1:4173`; select a range or refresh.
 
-### Vercel-ready API
+### Public Vercel dashboard and API
 
-Vercel uses the repository root (`./`), the `Other` framework preset, `npm run build`, and `dist` (the build command and output directory are also pinned in `vercel.json`). The root `api/metrics.mjs` function queries the same allowlisted Sentry aggregates; `/api/health` is a no-secret status endpoint. Configure a least-privilege, read-only Sentry token as the server-side `SENTRY_AUTH_TOKEN` environment variable for Production and Preview. Never place it in browser settings or source control. **This project has not been deployed to Vercel, so no public hosted URL exists.**
+The live dashboard is available at [ai-observability-lab.vercel.app](https://ai-observability-lab.vercel.app/). It serves a static frontend and a Vercel API that queries the same allowlisted Sentry aggregates; `/api/health` is a no-secret status endpoint. Only aggregate metrics and span evidence are returned—raw event payloads and the Sentry token are not exposed to the browser.
+
+Vercel uses the repository root (`./`), the `Other` framework preset, `npm run build`, and `dist` (the build command and output directory are also pinned in `vercel.json`). The API requires a least-privilege, read-only service-account token in the server-side `SENTRY_AUTH_TOKEN` environment variable. Configure it for Production and, if used, Preview. Never place it in browser settings or source control.
 
 The [native Sentry business dashboard](https://org-e1.sentry.io/dashboard/7013500/) is an organization dashboard and requires Sentry access; it is not public.
 

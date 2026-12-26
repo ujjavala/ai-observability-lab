@@ -13,7 +13,7 @@ The experiments use synthetic content. They measure Sentry delivery and applicat
 
 ## Demo
 
-The local dashboard runs with `npm run dashboard` after the Sentry CLI is authenticated. The Vercel static build and aggregate API are ready to configure, but **no Vercel deployment or public URL exists**. The native [Sentry business dashboard](https://org-e1.sentry.io/dashboard/7013500/) has 14 verified widgets and is visible only to organization members; it is not a public demo.
+The live dashboard is available at [ai-observability-lab.vercel.app](https://ai-observability-lab.vercel.app/). It serves a static frontend and a Vercel API that queries Sentry with a server-side service-account token and returns aggregate metrics and span evidence only; the token and raw event payloads are not exposed to the browser. The local dashboard also runs with `npm run dashboard` after the Sentry CLI is authenticated. The native [Sentry business dashboard](https://org-e1.sentry.io/dashboard/7013500/) has 14 verified widgets and remains visible only to organization members; it is not the public demo.
 
 ## Code
 
@@ -21,7 +21,7 @@ The local dashboard runs with `npm run dashboard` after the Sentry CLI is authen
 - [Docgrity for VS Code](https://github.com/ujjavala/docgrity-vscode)
 - [Project Haven](https://github.com/ujjavala/project-haven)
 - [PaceMate](https://github.com/ujjavala/GitHub-Copilot-CLI-Challenge-PaceMate)
-- [Dashboard, exact workload records, and methodology](README.md)
+- [Dashboard, exact workload records, and methodology](https://github.com/ujjavala/ai-observability-lab/blob/main/README.md)
 
 These links identify the application repositories. The lab records and dashboard code in this submission are available in this repository; application-repository instrumentation changes remain under owner-controlled publication.
 
@@ -42,7 +42,7 @@ Privacy is opt-in and application-specific. Telemetry uses low-cardinality allow
 
 ### Four bounded 100-workload runs
 
-These runs were completed at different times and are not an aligned benchmark. The exact UTC windows and query details are in [the workload record](experiments/workloads.json) and [machine-readable Sentry result](results/exact-workloads-2026-12-26.json).
+These runs were completed at different times and are not an aligned benchmark. The exact UTC windows and query details are in [the workload record](https://github.com/ujjavala/ai-observability-lab/blob/main/experiments/workloads.json) and [machine-readable Sentry result](https://github.com/ujjavala/ai-observability-lab/blob/main/results/exact-workloads-2026-12-26.json).
 
 | Application | Harness result | Sentry Explore result | Business/operations interpretation |
 |---|---|---|---|
@@ -53,7 +53,7 @@ These runs were completed at different times and are not an aligned benchmark. T
 
 ### Rolling 24-hour business signals
 
-The live rolling snapshot was captured at **2026-12-26 02:38:24.449 UTC**. It includes workload and separate smoke/control activity, so its totals are not the exact runs above. Full returned fields are in [the rolling record](results/rolling-24h-2026-12-26.json).
+The live rolling snapshot was captured at **2026-12-26 02:38:24.449 UTC**. It includes workload and separate smoke/control activity, so its totals are not the exact runs above. Full returned fields are in [the rolling record](https://github.com/ujjavala/ai-observability-lab/blob/main/results/rolling-24h-2026-12-26.json).
 
 | Application | Sentry's rolling aggregates | Important caveat |
 |---|---|---|
@@ -72,7 +72,7 @@ The dashboard suppresses p95 values below 100 samples, but passing that threshol
 
 ## Traces and Screenshots
 
-Sentry Explore returned aggregate evidence for all four application projects. The [exact workload records](experiments/workloads.json) and [rolling snapshot](results/rolling-24h-2026-12-26.json) preserve the UTC windows, filters, sample counts, and caveats. No event payloads are included. No screenshots are attached; the native Sentry dashboard is organization-only, and this lab has not been deployed publicly.
+Sentry Explore returned aggregate evidence for all four application projects. The [public Vercel dashboard](https://ai-observability-lab.vercel.app/) displays live aggregate data; the [exact workload records](https://github.com/ujjavala/ai-observability-lab/blob/main/experiments/workloads.json) and [rolling snapshot](https://github.com/ujjavala/ai-observability-lab/blob/main/results/rolling-24h-2026-12-26.json) preserve the UTC windows, filters, sample counts, and caveats. No event payloads are included. No screenshots are attached; the native Sentry dashboard is organization-only.
 
 ## Bonus
 
