@@ -1,0 +1,361 @@
+{
+  "schemaVersion": 1,
+  "capture": {
+    "capturedAt": "2026-12-25T15:15:49.306Z",
+    "source": "Sentry Explore metrics and spans datasets",
+    "environment": "Per-project; see each project's recorded Sentry environment",
+    "workloadId": "synthetic-live-metrics-2026-12-25-1350-1454-utc",
+    "applicationRevision": null,
+    "queryEvidence": "Fresh metric aggregates were filtered by the bounded app label, operation, and applicable environment; span aggregates were queried separately for each project over 2026-12-25T13:50:00Z..2026-12-25T14:54:00Z. Sentry's HumanLayer metric watermark was complete through 2026-12-25T14:54:24.261Z, covering the selected window despite a stalled status. A later separate SDK control probe landed in an incomplete 14:54 bucket in the experiment environment and is excluded; it is not application-path evidence.",
+    "ingestion": [
+      {
+        "slug": "humanlayer",
+        "status": "stalled",
+        "delaySeconds": 61.44889003,
+        "completeThrough": "2026-12-25T14:54:24.261Z"
+      },
+      {
+        "slug": "docgrity-vscode",
+        "status": "idle",
+        "delaySeconds": 61.44889003,
+        "completeThrough": "2026-12-25T15:14:38.484Z"
+      },
+      {
+        "slug": "project-haven",
+        "status": "idle",
+        "delaySeconds": 61.44889003,
+        "completeThrough": "2026-12-25T15:14:42.815Z"
+      },
+      {
+        "slug": "pacemate",
+        "status": "idle",
+        "delaySeconds": 61.44889003,
+        "completeThrough": "2026-12-25T15:14:47.274Z"
+      }
+    ]
+  },
+  "window": {
+    "start": "2026-12-25T13:50:00.000Z",
+    "end": "2026-12-25T14:54:00.000Z",
+    "period": "custom",
+    "timezone": "UTC"
+  },
+  "projects": [
+    {
+      "slug": "humanlayer",
+      "operation": "Synthetic _call_model() using a local deterministic inference adapter",
+      "environment": "development",
+      "queryFilter": "app:humanlayer sentry.environment:development operation:agent_model_call",
+      "metrics": [
+        {
+          "name": "aobs.ai.requests",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": null,
+          "state": "no-data",
+          "note": "No application-path request metric series was returned in the bounded window."
+        },
+        {
+          "name": "aobs.ai.request.duration",
+          "aggregation": "p95",
+          "unit": "millisecond",
+          "value": null,
+          "sampleCount": 0,
+          "state": "no-data",
+          "note": "No application-path duration samples were returned."
+        },
+        {
+          "name": "aobs.ai.tokens",
+          "aggregation": "sum",
+          "unit": "token",
+          "value": null,
+          "state": "no-data",
+          "note": "The synthetic adapter did not report usage; no token count was estimated."
+        },
+        {
+          "name": "aobs.ai.retries",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": null,
+          "state": "no-data",
+          "note": "The path did not retry; Explore returned no numeric zero."
+        },
+        {
+          "name": "aobs.operations",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": null,
+          "state": "not-instrumented",
+          "note": "Whole-operation metrics are not instrumented for HumanLayer."
+        },
+        {
+          "name": "aobs.operation.duration",
+          "aggregation": "p95",
+          "unit": "millisecond",
+          "value": null,
+          "sampleCount": 0,
+          "state": "not-instrumented",
+          "note": "Whole-operation duration metrics are not instrumented for HumanLayer."
+        },
+        {
+          "name": "aobs.fallbacks",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": null,
+          "state": "not-applicable",
+          "note": "HumanLayer has no automatic fallback path; provider failures surface after the retry policy is exhausted."
+        }
+      ],
+      "traces": {
+        "state": "observed",
+        "environment": "development",
+        "operations": [
+          {
+            "name": "gen_ai.chat",
+            "count": 1
+          }
+        ],
+        "note": "One synthetic model-call span appeared in the development environment, but the matching custom metric series did not."
+      }
+    },
+    {
+      "slug": "docgrity-vscode",
+      "operation": "Deterministic no-agent scan of an in-memory synthetic Markdown document",
+      "environment": null,
+      "queryFilter": "app:docgrity-vscode operation:scan",
+      "metrics": [
+        {
+          "name": "aobs.ai.requests",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": null,
+          "state": "no-data",
+          "note": "The verified workload used no model, so no AI request was expected."
+        },
+        {
+          "name": "aobs.ai.request.duration",
+          "aggregation": "p95",
+          "unit": "millisecond",
+          "value": null,
+          "sampleCount": 0,
+          "state": "no-data",
+          "note": "No model request was made in the no-agent scan."
+        },
+        {
+          "name": "aobs.ai.tokens",
+          "aggregation": "sum",
+          "unit": "token",
+          "value": null,
+          "state": "unavailable",
+          "note": "The vscode.lm API does not expose provider usage on this path."
+        },
+        {
+          "name": "aobs.ai.retries",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": null,
+          "state": "not-applicable",
+          "note": "The measured Docgrity model path has no retry loop."
+        },
+        {
+          "name": "aobs.operations",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": 2,
+          "state": "observed",
+          "note": "Two scan-operation counter increments were returned, including one earlier lightweight instrumentation smoke."
+        },
+        {
+          "name": "aobs.operation.duration",
+          "aggregation": "p95",
+          "unit": "millisecond",
+          "value": 0.546792,
+          "sampleCount": 2,
+          "state": "observed",
+          "note": "Underpowered: only two samples, one from a lightweight helper smoke; not representative full-scan latency."
+        },
+        {
+          "name": "aobs.fallbacks",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": null,
+          "state": "not-applicable",
+          "note": "Docgrity no-agent mode is an explicit scan choice, not an automatic model-failure fallback."
+        }
+      ],
+      "traces": {
+        "state": "observed",
+        "environment": "vscode-extension",
+        "operations": [
+          {
+            "name": "docgrity.scan",
+            "count": 2
+          }
+        ],
+        "note": "Sentry returned two scan spans in the vscode-extension environment; the aggregate includes the earlier helper smoke."
+      }
+    },
+    {
+      "slug": "project-haven",
+      "operation": "One deterministic FFDI calculation with bounded synthetic weather inputs",
+      "environment": null,
+      "queryFilter": "app:project-haven operation:ffdi_calculation",
+      "metrics": [
+        {
+          "name": "aobs.ai.requests",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": null,
+          "state": "no-data",
+          "note": "The deterministic calculation did not call an AI provider."
+        },
+        {
+          "name": "aobs.ai.request.duration",
+          "aggregation": "p95",
+          "unit": "millisecond",
+          "value": null,
+          "sampleCount": 0,
+          "state": "no-data",
+          "note": "No AI provider request was made."
+        },
+        {
+          "name": "aobs.ai.tokens",
+          "aggregation": "sum",
+          "unit": "token",
+          "value": null,
+          "state": "no-data",
+          "note": "No AI provider request was made; no token count was estimated."
+        },
+        {
+          "name": "aobs.ai.retries",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": null,
+          "state": "not-applicable",
+          "note": "The measured deterministic FFDI operation has no retry loop."
+        },
+        {
+          "name": "aobs.operations",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": 1,
+          "state": "observed",
+          "note": "One ffdi_calculation operation was returned."
+        },
+        {
+          "name": "aobs.operation.duration",
+          "aggregation": "p95",
+          "unit": "millisecond",
+          "value": 3.292542,
+          "sampleCount": 1,
+          "state": "observed",
+          "note": "Underpowered: one deterministic FFDI sample; not a representative latency estimate."
+        },
+        {
+          "name": "aobs.fallbacks",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": null,
+          "state": "no-data",
+          "note": "A fallback metric is instrumented, but no fallback was selected in this workload. Explore returned no numeric zero."
+        }
+      ],
+      "traces": {
+        "state": "no-data",
+        "environment": null,
+        "operations": [],
+        "note": "No span rows were returned for Project Haven in this bounded window; only the custom operation metrics were verified."
+      }
+    },
+    {
+      "slug": "pacemate",
+      "operation": "Synthetic speech-analysis input; local Ollama unavailable, so the real rule-based fallback path ran",
+      "environment": "experiment",
+      "queryFilter": "app:pacemate sentry.environment:experiment operation:speech_analysis",
+      "metrics": [
+        {
+          "name": "aobs.ai.requests",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": 1,
+          "state": "observed",
+          "note": "One local-provider request attempt was recorded before the rule-based fallback."
+        },
+        {
+          "name": "aobs.ai.request.duration",
+          "aggregation": "p95",
+          "unit": "millisecond",
+          "value": 14.541,
+          "sampleCount": 1,
+          "state": "observed",
+          "note": "Underpowered: one failed local-provider attempt; not a representative latency estimate."
+        },
+        {
+          "name": "aobs.ai.tokens",
+          "aggregation": "sum",
+          "unit": "token",
+          "value": null,
+          "state": "no-data",
+          "note": "The unavailable local provider supplied no usage fields; no count was estimated."
+        },
+        {
+          "name": "aobs.ai.retries",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": null,
+          "state": "not-applicable",
+          "note": "The measured PaceMate Ollama request path has no retry loop."
+        },
+        {
+          "name": "aobs.operations",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": null,
+          "state": "not-instrumented",
+          "note": "Whole-operation metrics are not instrumented for PaceMate."
+        },
+        {
+          "name": "aobs.operation.duration",
+          "aggregation": "p95",
+          "unit": "millisecond",
+          "value": null,
+          "sampleCount": 0,
+          "state": "not-instrumented",
+          "note": "Whole-operation duration metrics are not instrumented for PaceMate."
+        },
+        {
+          "name": "aobs.fallbacks",
+          "aggregation": "sum",
+          "unit": "count",
+          "value": 1,
+          "state": "observed",
+          "note": "One rule-based fallback was recorded."
+        }
+      ],
+      "traces": {
+        "state": "observed",
+        "environment": "experiment",
+        "operations": [
+          {
+            "name": "pacemate.speech_analysis",
+            "count": 1
+          },
+          {
+            "name": "text_completion phi3",
+            "count": 1
+          }
+        ],
+        "note": "Both operation and model-attempt spans appeared in the experiment environment for synthetic input."
+      }
+    }
+  ],
+  "limitations": [
+    "These are synthetic, local workload observations, not production traffic or comparable user sessions.",
+    "HumanLayer's actual model-call path produced one live gen_ai.chat span, but its request and duration custom metrics did not appear in the bounded Explore window despite an accepted Python metric envelope; a separate later control probe is excluded.",
+    "HumanLayer's later stock-SDK control metric appeared in the experiment environment in an ingestion-pending bucket. It is not application-path evidence and is not included in the HumanLayer values above.",
+    "Docgrity used a no-agent scan; its two-sample duration aggregate includes one lightweight helper smoke and must not be presented as representative full-scan latency.",
+    "Haven's one-sample FFDI p95 and PaceMate's one-sample failed-provider p95 are descriptive only; no project has enough samples for a stable latency comparison.",
+    "Token usage was unavailable or absent in all verified workloads. No token count or cost was estimated.",
+    "Sentry Explore returned null for absent series; null was not converted to numeric zero."
+  ]
+}

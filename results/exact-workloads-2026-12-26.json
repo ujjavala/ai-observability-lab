@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "capture": {
+    "capturedAt": "2026-12-26T02:55:04Z",
+    "source": "Sentry Explore metrics and spans datasets",
+    "environment": "Per-project; see each project's recorded Sentry environment.",
+    "workloadId": "exact-100-workloads-2026-12-26",
+    "applicationRevision": null,
+    "queryEvidence": "Fresh Sentry Explore metrics and span aggregates were queried per application using the exact or whole-second-rounded workload windows recorded below. The windows are independent and are not an aligned benchmark. Only allowlisted aggregate fields are included; no event payloads are stored.",
+    "ingestion": []
+  },
+  "window": {
+    "start": null,
+    "end": null,
+    "period": "custom",
+    "timezone": "UTC"
+  },
+  "projects": [
+    {
+      "slug": "humanlayer",
+      "operation": "100 synthetic security-agent invocations with Ollama gemma2:2b; concurrency 4.",
+      "environment": "development",
+      "queryFilter": "Spans: project:humanlayer gen_ai.operation.type:[agent,ai_client,tool], 2026-12-25T23:35:00Z..2026-12-26T00:00:00Z; metrics: app:humanlayer, same window.",
+      "metrics": [
+        { "name": "aobs.ai.requests", "aggregation": "sum", "unit": "count", "value": null, "state": "no-data", "note": "The exact-window custom metric query returned no series even though 100 provider model-call spans were returned." },
+        { "name": "aobs.ai.request.duration", "aggregation": "p95", "unit": "millisecond", "value": null, "sampleCount": 0, "state": "no-data", "note": "No custom provider-attempt duration distribution was returned; model-span duration is recorded separately." },
+        { "name": "aobs.ai.tokens", "aggregation": "sum", "unit": "token", "value": null, "state": "no-data", "note": "No custom token metric series was returned. Provider-reported usage was returned on the model-span aggregate." },
+        { "name": "aobs.ai.retries", "aggregation": "sum", "unit": "count", "value": null, "state": "no-data", "note": "The exact-window custom metric query returned no retry series." },
+        { "name": "aobs.operations", "aggregation": "sum", "unit": "count", "value": null, "state": "no-data", "note": "No matching whole-agent custom operation series was returned." },
+        { "name": "aobs.operation.duration", "aggregation": "p95", "unit": "millisecond", "value": null, "sampleCount": 0, "state": "no-data", "note": "No matching whole-agent custom operation-duration distribution was returned." },
+        { "name": "aobs.fallbacks", "aggregation": "sum", "unit": "count", "value": null, "state": "not-applicable", "note": "The measured path has no automatic fallback." }
+      ],
+      "operationBreakdown": [],
+      "traces": {
+        "state": "observed",
+        "environment": "development",
+        "operations": [
+          { "name": "security agent decision: abstain", "count": 100, "durationP95Ms": 65427.965, "sampleCount": 100, "status": "ok", "dimensions": { "operationType": "agent" } },
+          { "name": "Ollama model: gemma2:2b", "count": 100, "durationP95Ms": 65427.12, "sampleCount": 100, "status": "ok", "inputTokens": 108542, "outputTokens": 101227, "dimensions": { "operationType": "ai_client", "provider": "ollama" } },
+          { "name": "tool: retrieve_security_policy", "count": 100, "durationP95Ms": 0.0360015, "sampleCount": 100, "status": "ok", "dimensions": { "operationType": "tool" } }
+        ],
+        "signals": [
+          { "label": "Agent invocations", "value": 100, "unit": "spans" },
+          { "label": "Provider model-call spans", "value": 100, "unit": "spans" },
+          { "label": "Tool invocations", "value": 100, "unit": "spans" },
+          { "label": "Provider-reported input tokens", "value": 108542, "unit": "tokens" },
+          { "label": "Provider-reported output tokens", "value": 101227, "unit": "tokens" }
+        ],
+        "note": "The agent, model, and tool counts come from separate span groups. Provider-reported token totals belong to the model-call spans; no token cost is inferred."
+      }
+    },
+    {
+      "slug": "docgrity-vscode",
+      "operation": "100 successful deterministic no-agent scans through the VS Code extension host; no model calls.",
+      "environment": "vscode-extension",
+      "queryFilter": "Spans: project:docgrity-vscode span.op:docgrity.scan, 2026-12-26T01:13:00Z..2026-12-26T01:14:00Z; metrics: app:docgrity-vscode operation:scan, same window.",
+      "metrics": [
+        { "name": "aobs.ai.requests", "aggregation": "sum", "unit": "count", "value": null, "state": "not-applicable", "note": "The verified no-agent workload made no model calls." },
+        { "name": "aobs.ai.request.duration", "aggregation": "p95", "unit": "millisecond", "value": null, "sampleCount": 0, "state": "not-applicable", "note": "No provider request was made by the no-agent scan." },
+        { "name": "aobs.ai.tokens", "aggregation": "sum", "unit": "token", "value": null, "state": "unavailable", "note": "The vscode.lm API does not expose provider token usage on this path." },
+        { "name": "aobs.ai.retries", "aggregation": "sum", "unit": "count", "value": null, "state": "not-applicable", "note": "The measured no-agent path has no provider retry loop." },
+        { "name": "aobs.operations", "aggregation": "sum", "unit": "count", "value": 100, "sampleCount": 100, "state": "observed", "note": "Sentry returned 100 scan-operation increments in the one-minute query window." },
+        { "name": "aobs.operation.duration", "aggregation": "p95", "unit": "millisecond", "value": 78.30748, "sampleCount": 100, "state": "observed", "note": "Scan-operation p95 for the one-minute run window." },
+        { "name": "aobs.fallbacks", "aggregation": "sum", "unit": "count", "value": null, "state": "not-applicable", "note": "No-agent mode is an explicit choice, not a model-failure fallback." }
+      ],
+      "operationBreakdown": [
+        { "operation": "scan", "count": 100, "durationP95Ms": 78.30748, "sampleCount": 100 }
+      ],
+      "traces": {
+        "state": "observed",
+        "environment": "vscode-extension",
+        "operations": [
+          { "name": "Docgrity scan", "count": 100, "durationP95Ms": 78.49145, "sampleCount": 100, "status": "ok", "dimensions": { "engine": "no-agent", "scanStatus": "success" } }
+        ],
+        "signals": [
+          { "label": "Scan spans", "value": 100, "unit": "spans" },
+          { "label": "Documents scanned", "value": 700, "unit": "documents" },
+          { "label": "Candidate pairs evaluated", "value": 500, "unit": "pairs" },
+          { "label": "Findings surfaced", "value": 200, "unit": "findings" },
+          { "label": "Scan p95 duration", "value": 78.49145, "unit": "ms", "sampleCount": 100 }
+        ],
+        "note": "The exact harness reported 100 completed scans with no errors; the Sentry query returned 100 successful scan spans."
+      }
+    },
+    {
+      "slug": "project-haven",
+      "operation": "100 real prediction-service POST /weather requests; all returned HTTP 202 and ran FFDI plus XGBoost.",
+      "environment": "experiment",
+      "queryFilter": "Spans: project:project-haven span.op in haven.prediction,haven.ffdi,haven.ml.inference, 2026-12-26T00:39:32Z..2026-12-26T00:39:38Z; metrics: app:project-haven grouped by operation, same window.",
+      "metrics": [
+        { "name": "aobs.ai.requests", "aggregation": "sum", "unit": "count", "value": null, "state": "not-applicable", "note": "The measured FFDI/XGBoost stages are not GenAI provider calls." },
+        { "name": "aobs.ai.request.duration", "aggregation": "p95", "unit": "millisecond", "value": null, "sampleCount": 0, "state": "not-applicable", "note": "The measured prediction workload made no GenAI provider attempt." },
+        { "name": "aobs.ai.tokens", "aggregation": "sum", "unit": "token", "value": null, "state": "not-applicable", "note": "The measured FFDI/XGBoost path made no GenAI provider call." },
+        { "name": "aobs.ai.retries", "aggregation": "sum", "unit": "count", "value": null, "state": "not-applicable", "note": "The measured prediction path has no retry loop." },
+        { "name": "aobs.operations", "aggregation": "sum", "unit": "count", "value": 300, "sampleCount": 300, "state": "observed", "note": "Three operation groups each returned 100 increments; the 300 total is additive and is not a request count." },
+        { "name": "aobs.operation.duration", "aggregation": "p95", "unit": "millisecond", "value": null, "sampleCount": 300, "state": "observed", "note": "Per-operation p95s are recorded below and are not combined." },
+        { "name": "aobs.fallbacks", "aggregation": "sum", "unit": "count", "value": null, "state": "no-data", "note": "No fallback metric row was returned. The harnessed workload did not select the XGBoost-to-FFDI fallback; the missing metric series is not numeric zero." }
+      ],
+      "operationBreakdown": [
+        { "operation": "fire_prediction", "count": 100, "durationP95Ms": 41.17829, "sampleCount": 100 },
+        { "operation": "ffdi_calculation", "count": 100, "durationP95Ms": 0.40850002, "sampleCount": 100 },
+        { "operation": "xgboost_prediction", "count": 100, "durationP95Ms": 6.0727496, "sampleCount": 100 }
+      ],
+      "traces": {
+        "state": "observed",
+        "environment": "experiment",
+        "operations": [
+          { "name": "haven.prediction", "count": 100, "durationP95Ms": 41.2575, "sampleCount": 100, "dimensions": { "failureRate": 0 } },
+          { "name": "haven.ffdi", "count": 100, "durationP95Ms": 0.58794, "sampleCount": 100, "dimensions": { "failureRate": 0 } },
+          { "name": "haven.ml.inference", "count": 100, "durationP95Ms": 6.2395334, "sampleCount": 100, "dimensions": { "failureRate": 0 } }
+        ],
+        "signals": [
+          { "label": "Prediction requests", "value": 100, "unit": "spans" },
+          { "label": "FFDI calculations", "value": 100, "unit": "spans" },
+          { "label": "XGBoost inferences", "value": 100, "unit": "spans" }
+        ],
+        "note": "Every stage returned failure_rate() = 0. The whole-second query window includes the harness interval 2026-12-26T00:39:32.985Z..00:39:37.309Z."
+      }
+    },
+    {
+      "slug": "pacemate",
+      "operation": "100 real speech-analysis calls; all application results completed through the rule-based fallback after local Ollama attempts failed.",
+      "environment": "experiment",
+      "queryFilter": "Spans: project:pacemate span.op in pacemate.speech_analysis,text_completion phi3, 2026-12-26T00:42:59Z..2026-12-26T00:46:16Z; metrics: app:pacemate operation:speech_analysis, same window.",
+      "metrics": [
+        { "name": "aobs.ai.requests", "aggregation": "sum", "unit": "count", "value": 100, "sampleCount": 100, "state": "observed", "note": "100 local-provider attempts were recorded; all 100 corresponding provider spans were internal_error." },
+        { "name": "aobs.ai.request.duration", "aggregation": "p95", "unit": "millisecond", "value": 2004.405, "sampleCount": 100, "state": "observed", "note": "Failed-connection time for the Ollama attempts, not successful model inference latency." },
+        { "name": "aobs.operations", "aggregation": "sum", "unit": "count", "value": 100, "sampleCount": 100, "state": "observed", "note": "100 application-level speech-analysis operation increments were returned." },
+        { "name": "aobs.operation.duration", "aggregation": "p95", "unit": "millisecond", "value": 2007.9094, "sampleCount": 100, "state": "observed", "note": "Whole speech-analysis duration including application fallback behavior." },
+        { "name": "aobs.ai.tokens", "aggregation": "sum", "unit": "token", "value": null, "state": "no-data", "note": "Neither the provider-span query nor token-metric query returned usage values." },
+        { "name": "aobs.ai.retries", "aggregation": "sum", "unit": "count", "value": null, "state": "not-applicable", "note": "The measured Ollama path has no retry loop." },
+        { "name": "aobs.fallbacks", "aggregation": "sum", "unit": "count", "value": 100, "sampleCount": 100, "state": "observed", "note": "100 rule-based fallback selections were recorded." }
+      ],
+      "operationBreakdown": [],
+      "traces": {
+        "state": "observed",
+        "environment": "experiment",
+        "operations": [
+          { "name": "text_completion phi3", "count": 100, "durationP95Ms": 2006, "sampleCount": 100, "status": "internal_error" },
+          { "name": "pacemate.speech_analysis", "count": 100, "durationP95Ms": 2007.5, "sampleCount": 100, "status": "ok" }
+        ],
+        "signals": [
+          { "label": "Provider-attempt spans", "value": 100, "unit": "spans" },
+          { "label": "Failed provider spans", "value": 100, "unit": "spans" },
+          { "label": "Speech-analysis spans", "value": 100, "unit": "spans" }
+        ],
+        "note": "All provider attempts failed. The enclosing application operation succeeded through the rule-based fallback; no provider token totals were present."
+      }
+    }
+  ],
+  "limitations": [
+    "The four workload windows are independent and are not time-aligned or equivalent tasks.",
+    "Harness execution counts and Sentry span/metric aggregates are separate evidence and are not assumed to be one-to-one.",
+    "HumanLayer's exact custom request and token metric queries returned no series despite the corresponding model spans; usage is reported from provider-span fields only.",
+    "Docgrity's verified workload used deterministic no-agent mode. The VS Code language-model API does not expose provider usage.",
+    "Haven's deterministic FFDI and XGBoost stages are not GenAI; p95 distributions are kept per operation and never combined.",
+    "PaceMate's provider duration is failed-connection time because all provider spans were internal_error; it is not inference latency.",
+    "A sample count of 100 or more is a reporting guard only and does not guarantee representativeness or statistical confidence.",
+    "No production traffic, private content, estimated tokens, inferred costs, or raw event payloads are included."
+  ]
+}

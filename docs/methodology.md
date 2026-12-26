@@ -1,0 +1,69 @@
+# Experiment methodology
+
+## Research question
+
+How does Sentry expose operational behavior across an agent framework, a VS Code extension, a service/prediction workflow, and a real-time speech application—and which measures become missing or incomparable at those boundaries?
+
+## Evidence classes
+
+Keep evidence types separate:
+
+1. **Sentry live evidence** — real Explore aggregate rows returned for the project and stated UTC window. Configuring a DSN or passing a local SDK test is not proof of remote delivery.
+2. **Harness evidence** — actual bounded app/harness execution, including the requested/completed call count and HTTP/application outcome. It proves what the harness ran, not what Sentry indexed.
+3. **Application-quality evidence** — correctness, precision, recall, or fallback quality. This is not a Sentry operational metric.
+
+The exact run windows and their independent Sentry queries are in [workloads.json](../experiments/workloads.json). The rolling previous-24-hour capture, taken at **2026-12-26 02:38:24.449 UTC**, is in [rolling-24h-2026-12-26.json](../results/rolling-24h-2026-12-26.json). These are separate records: never use rolling totals as exact workload counts. Historical snapshots remain unchanged.
+
+Never convert fixture values, expected values, absent rows, or query errors into observations. Preserve `null` and the reason a value is missing.
+
+## Shared metric contract
+
+| Metric | Type | Meaning | Required attributes |
+|---|---|---|---|
+| `aobs.ai.requests` | counter | One actual provider attempt; retries count as separate attempts | `app`, `operation`, `status`; `provider` when known |
+| `aobs.ai.request.duration` | distribution, milliseconds | One provider-attempt duration; p95 is shown with the sample count | `app`, `operation`, `status`; `provider` when known |
+| `aobs.ai.tokens` | counter | Provider-reported input/output total, split by `token_type` | `app`, `operation`, `provider`, `token_type` |
+| `aobs.ai.retries` | counter | A retry actually scheduled after a failed provider attempt | `app`, `operation`, `provider`, `status` |
+| `aobs.operations` | counter | Named non-provider or whole-operation observation | `app`, `operation`, `status` |
+| `aobs.operation.duration` | distribution, milliseconds | Duration of a named application operation | `app`, `operation`, `status` |
+| `aobs.fallbacks` | counter | An actual fallback selected by application logic | `app`, `operation`, `fallback_type` |
+
+Only fixed, low-cardinality labels are allowed. IDs, postcodes, coordinates, prompts, documents, speech, model outputs, paths, bodies, and raw exception text are prohibited. Provider-reported token counts are kept distinct from estimates; no tokens or costs are inferred.
+
+## Query and aggregation rules
+
+- Sentry metrics use the `tracemetrics` dataset; spans use the `spans` dataset. Query them separately. Their counts, statuses, and p95s need not match.
+- Scope each query to its explicit project and fixed application/operation filter. Do not require `sentry.environment` on custom metrics where the application does not emit that dimension.
+- Additive counters may be summed across their valid groups. Never sum or average p95 values across groups. Haven p95s remain per operation.
+- A missing series is `no-data`, not numeric zero. A query failure is `unavailable`. `not-instrumented` means behavior exists but lacks instrumentation; `not-applicable` means the measured code path has no such behavior.
+- Store the actual sample count for every distribution. The dashboard marks p95 with fewer than 100 samples as underpowered; 100 is a reporting guard, not a confidence guarantee.
+- Rolling windows can include workload, smoke, and control activity. Exact workload records require their own explicit UTC range and matching harness record.
+
+## Bounded workload evidence
+
+All workloads used synthetic inputs and real application paths. The verified 100-workload windows are not time-aligned:
+
+| Project | Harness run | Sentry evidence and caveat |
+|---|---|---|
+| HumanLayer | 100 security-agent invocations with Ollama `gemma2:2b`, concurrency 4 | 100 `agent`, 100 `ai_client`, and 100 `tool` spans; 108,542 input and 101,227 output tokens reported on model spans. The exact-window custom `aobs.ai.requests` metric query returned no series. |
+| Docgrity for VS Code | 100 successful no-agent scans in the real extension host; 700 documents, 500 candidate pairs, 200 findings; no model calls | 100 successful scan spans and 100 scan-operation metric increments in the one-minute query window. `vscode.lm` token usage is unavailable and was not needed for this no-agent run. |
+| Project Haven | 100 real prediction-service `POST /weather` requests, all HTTP 202 | 100 each of prediction, FFDI, and XGBoost spans; all three failure rates were zero. Metrics were grouped by operation. This is conventional FFDI/XGBoost, not GenAI; the fallback path was not selected. |
+| PaceMate | 100 real speech-analysis calls; all 100 application calls returned through fallback | 100 provider spans were `internal_error`, 100 analysis spans were `ok`, and 100 fallbacks were recorded. Provider p95 is failed-connection time, not inference latency. No token metric or span usage total was returned. |
+
+Per-operation p95s, timestamps, query filters, and details are in [workloads.json](../experiments/workloads.json). The two-minute Docgrity neighborhood contains additional scans adjacent to the verified one-minute workload; do not attribute that broader count to the 100-run harness.
+
+## Application-specific limits
+
+- **HumanLayer:** model and agent spans can be present without corresponding custom metrics. The metrics query that required `sentry.environment:development` hid series because that dimension was not emitted on those metrics. Provider-reported usage is available from the exact model-span aggregate.
+- **Docgrity:** the extension host is the execution boundary. `vscode.lm` does not expose provider token usage. A deterministic no-agent scan is not an AI request.
+- **Project Haven:** the prediction operation emits `haven.prediction`, `haven.ffdi`, and `haven.ml.inference`; FFDI is deterministic and XGBoost is conventional ML. The custom operation metric groups multiple operation names, so p95s must stay per-operation. Metrics may have no environment dimension.
+- **PaceMate:** the application-level fallback can complete successfully while the local Ollama attempt fails. Provider attempt duration and overall analysis duration are different signals; on the recorded 100-call run, the provider p95 reflects failed connection time.
+- **All projects:** provider tokenization/model capabilities differ. Token totals are not comparable measures of quality or cost. No production traffic or user content is included.
+
+## Privacy and serving model
+
+The local dashboard runs the authenticated Sentry CLI server-side on `127.0.0.1`. The Vercel API function uses a server-only `SENTRY_AUTH_TOKEN`, a fixed organization/Sentry endpoint, an allowlist of projects and datasets, and aggregate-only response fields. Never expose the token or DSNs in browser code, source control, or this record. The Vercel build has been validated locally; no deployment or public URL exists.
+
+## Reproduction
+
+Run `npm run check` for syntax checks, focused tests, and JSON parsing. Run `npm run build` to generate `dist/` for the Vercel static site and root `api/` function. For live local queries, authenticate the Sentry CLI, start `npm run dashboard`, and open `http://127.0.0.1:4173`. Select a period or refresh for a fresh query. The UI renders explicit no-data/unavailable states and never inserts synthetic values.

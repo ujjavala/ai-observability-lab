@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "purpose": "Bounded synthetic workloads for verifying native SDK delivery to the four Sentry projects.",
+  "safety": {
+    "syntheticContentOnly": true,
+    "noPrivateOrProductionData": true,
+    "noPromptsOrOutputsInTelemetry": true,
+    "noEstimatedTokensOrCosts": true,
+    "providerUse": "Prefer a local or deterministic provider. Do not incur external inference cost without an explicit, bounded run plan."
+  },
+  "workloads": [
+    {
+      "project": "humanlayer",
+      "app": "HumanLayer",
+      "operation": "Provider-free synthetic agent invocation through BaseAgent.invoke().",
+      "provider": "None for this workload; no external inference or cost is incurred.",
+      "expectedTelemetry": ["aobs.operations", "aobs.operation.duration"],
+      "successCondition": "The Sentry Explore query returns the agent-invocation spans and, when indexed, the whole-agent operation metrics; no AI request is expected.",
+      "runStatus": "executed; invocation spans observed; whole-agent metric series not returned",
+      "observedResult": "Explore returned two invoke_agent security spans in development with a 0.043869 ms span p95 (n=2). Explore returned no matching aobs.operations or aobs.operation.duration series in the aligned window."
+    },
+    {
+      "project": "docgrity-vscode",
+      "app": "Docgrity for VS Code",
+      "operation": "Run the compiled scan orchestrator in deterministic no-agent mode over an in-memory synthetic document with telemetry opt-in enabled.",
+      "provider": "Use vscode.lm only when available and authorized by the user; otherwise run the deterministic no-agent scan path.",
+      "expectedTelemetry": ["aobs.operations", "aobs.operation.duration", "aobs.ai.requests and aobs.ai.request.duration only if vscode.lm is actually invoked"],
+      "limitations": ["vscode.lm does not expose token usage on this path", "The no-agent scan is not an AI request", "The current path has no automatic retry or fallback; no-agent mode is an explicit choice"],
+      "successCondition": "The authenticated Sentry Explore query returns a new operation metric for the docgrity-vscode project in the run window.",
+      "runStatus": "executed; live scan metrics and spans observed",
+      "observedResult": "Explore returned two scan-operation increments, a 0.546792 ms operation p95 (n=2), and two Docgrity scan spans with a 1.952887 ms span p95 (n=2). The no-agent scan made no AI request. Token usage is unavailable through vscode.lm."
+    },
+    {
+      "project": "project-haven",
+      "app": "Project Haven",
+      "operation": "Run the deterministic predictBushfire() FFDI calculation through withHavenSpan() using bounded synthetic weather values.",
+      "provider": "No provider was called for this deterministic calculation. Ollama is unavailable locally; do not make an external request to replace it.",
+      "expectedTelemetry": ["aobs.operations", "aobs.operation.duration", "aobs.ai.requests and aobs.ai.request.duration only when the provider path is actually invoked", "aobs.fallbacks only when application logic selects a fallback"],
+      "limitations": ["The assistant streaming proxy does not inspect response bodies or infer usage"],
+      "successCondition": "The authenticated Sentry Explore query returns the FFDI operation metric and the root transaction when the FFDI span is explicitly sampled as a root.",
+      "runStatus": "executed; operation metric and sampled root transaction observed",
+      "observedResult": "Explore returned three ffdi_calculation operation increments and a 3.292542 ms operation p95 (n=3). Two bounded synthetic FFDI root transactions were returned with a 1.734972 ms span p95 (n=2); one directly evaluated predictBushfire(). The full service workflow was not run and no AI request was made."
+    },
+    {
+      "project": "pacemate",
+      "app": "PaceMate",
+      "operation": "Call the actual speech-analysis path with made-up speech text; local Ollama is unavailable, so observe the application-selected rule-based fallback.",
+      "provider": "No external inference was used. The failed local Ollama attempt returned no usage fields and selected the rule-based path.",
+      "expectedTelemetry": ["aobs.operations", "aobs.operation.duration", "aobs.ai.requests and aobs.ai.request.duration only when the model path is actually invoked", "aobs.ai.tokens only when Ollama reports usage", "aobs.fallbacks only when the rule-based path is selected"],
+      "limitations": ["Never use real speech or transcripts; keep the fixture synthetic"],
+      "successCondition": "The authenticated Sentry Explore query returns the request-attempt and fallback metrics for the pacemate project in the run window.",
+      "runStatus": "executed; request, operation, fallback metrics, and spans observed",
+      "observedResult": "Explore returned two failed local-provider attempts, a 14.541 ms request p95 (n=2), one speech-analysis operation with a 32.915 ms duration (n=1), and two fallbacks. It returned two speech-analysis spans and two text_completion phi3 spans. The provider duration is failed-connection time, not inference latency. No token count was recorded."
+    }
+  ],
+  "verifiedRuns": [
+    {
+      "workloadId": "humanlayer-agent-100-2026-12-25T2335Z",
+      "project": "humanlayer",
+      "window": { "start": "2026-12-25T23:35:00Z", "end": "2026-12-26T00:00:00Z", "timezone": "UTC" },
+      "harness": { "requestedInvocations": 100, "completedInvocations": 100, "concurrency": 4, "model": "gemma2:2b" },
+      "sentryEvidence": {
+        "queryFilter": "project:humanlayer gen_ai.operation.type:[agent,ai_client,tool]",
+        "spans": [
+          { "operationType": "agent", "name": "security", "decision": "abstain", "status": "ok", "count": 100, "durationP95Ms": 65427.965, "sampleCount": 100 },
+          { "operationType": "ai_client", "provider": "ollama", "model": "gemma2:2b", "status": "ok", "count": 100, "durationP95Ms": 65427.12, "sampleCount": 100, "inputTokens": 108542, "outputTokens": 101227 },
+          { "operationType": "tool", "name": "retrieve_security_policy", "status": "ok", "count": 100, "durationP95Ms": 0.0360015, "sampleCount": 100 }
+        ],
+        "customAiRequestMetric": { "state": "no-data", "note": "The exact-window aobs.ai.requests query returned no series even though 100 provider model-call spans were returned." },
+        "customTokenMetric": { "state": "no-data", "note": "Provider-reported usage is available on the model-span aggregate; no aobs.ai.tokens series was returned." }
+      },
+      "limitations": ["Span evidence and custom metrics are separate datasets.", "The 100 model-call spans are the verified call count; do not substitute a broad rolling metric value.", "Provider-reported token totals are not estimated and are not cost estimates."]
+    },
+    {
+      "workloadId": "docgrity-no-agent-100-2026-12-26T0113Z",
+      "project": "docgrity-vscode",
+      "window": { "start": "2026-12-26T01:13:00Z", "end": "2026-12-26T01:14:00Z", "timezone": "UTC" },
+      "harness": { "requestedScans": 100, "completedScans": 100, "scansWithErrors": 0, "engine": "no-agent", "modelCalls": 0, "documentsScannedTotal": 700, "candidatePairsTotal": 500, "findingsTotal": 200 },
+      "sentryEvidence": {
+        "queryFilter": "project:docgrity-vscode span.op:docgrity.scan; metrics app:docgrity-vscode operation:scan",
+        "spans": [{ "name": "Docgrity scan", "engine": "no-agent", "status": "ok", "count": 100, "durationP95Ms": 78.49145, "sampleCount": 100, "documentsScanned": 700, "candidatePairs": 500, "findings": 200 }],
+        "operationMetrics": [{ "operation": "scan", "count": 100, "durationP95Ms": 78.30748, "sampleCount": 100 }],
+        "aiRequestMetric": { "state": "not-applicable", "note": "No-agent mode made no model calls." },
+        "tokenUsage": { "state": "unavailable", "note": "The vscode.lm API does not expose provider token usage on this path." }
+      },
+      "limitations": ["This was a deterministic no-agent scan, not an AI model workload.", "Sentry operation spans and custom operation metrics are reported separately.", "The local scan's synthetic document content is not included in this record."]
+    },
+    {
+      "workloadId": "project-haven-weather-100-2026-12-26T003932Z",
+      "project": "project-haven",
+      "window": { "start": "2026-12-26T00:39:32Z", "end": "2026-12-26T00:39:38Z", "timezone": "UTC", "harnessStartedAt": "2026-12-26T00:39:32.985Z", "harnessCompletedAt": "2026-12-26T00:39:37.309Z" },
+      "harness": { "requestedRequests": 100, "completedRequests": 100, "httpStatusCounts": { "202": 100 }, "executionPath": "prediction-service POST /weather -> FFDI -> XGBoost sidecar -> PostgreSQL -> RabbitMQ" },
+      "sentryEvidence": {
+        "queryFilter": "project:project-haven (span.op:haven.prediction OR span.op:haven.ffdi OR span.op:haven.ml.inference); metrics app:project-haven grouped by operation",
+        "spans": [
+          { "operation": "haven.prediction", "count": 100, "failureRate": 0, "durationP95Ms": 41.2575, "sampleCount": 100 },
+          { "operation": "haven.ffdi", "count": 100, "failureRate": 0, "durationP95Ms": 0.58794, "sampleCount": 100 },
+          { "operation": "haven.ml.inference", "count": 100, "failureRate": 0, "durationP95Ms": 6.2395334, "sampleCount": 100 }
+        ],
+        "operationMetrics": [
+          { "operation": "fire_prediction", "count": 100, "durationP95Ms": 41.17829, "sampleCount": 100 },
+          { "operation": "ffdi_calculation", "count": 100, "durationP95Ms": 0.40850002, "sampleCount": 100 },
+          { "operation": "xgboost_prediction", "count": 100, "durationP95Ms": 6.0727496, "sampleCount": 100 }
+        ],
+        "aiRequestMetric": { "state": "no-data", "note": "The prediction, FFDI, and XGBoost stages are not GenAI provider calls." },
+        "fallbackMetric": { "state": "no-data", "note": "No fallback metric row was returned; the workload did not select the XGBoost-to-FFDI fallback." }
+      },
+      "limitations": ["FFDI is deterministic and XGBoost is conventional ML; neither is GenAI.", "Per-operation p95s are separate and must not be combined.", "The bounded six-second query window is rounded to Sentry's whole-second boundary."]
+    },
+    {
+      "workloadId": "pacemate-speech-100-2026-12-26T004259Z",
+      "project": "pacemate",
+      "window": { "start": "2026-12-26T00:42:59.014904Z", "end": "2026-12-26T00:46:15.396762Z", "timezone": "UTC" },
+      "harness": { "requestedCalls": 100, "completedAnalysisCalls": 100, "applicationResults": { "ok": 100 }, "model": "phi3", "provider": "ollama" },
+      "sentryEvidence": {
+        "queryFilter": "project:pacemate span.op in pacemate.speech_analysis,text_completion phi3; metrics app:pacemate operation:speech_analysis",
+        "spans": [
+          { "operation": "text_completion phi3", "status": "internal_error", "count": 100, "durationP95Ms": 2006, "sampleCount": 100 },
+          { "operation": "pacemate.speech_analysis", "status": "ok", "count": 100, "durationP95Ms": 2007.5, "sampleCount": 100 }
+        ],
+        "metrics": { "providerAttempts": 100, "providerAttemptP95Ms": 2004.405, "providerAttemptSamples": 100, "operations": 100, "operationP95Ms": 2007.9094, "operationSamples": 100, "fallbacks": 100 },
+        "tokenUsage": { "state": "no-data", "note": "No usage values were returned in the Sentry provider spans or token-metric query." }
+      },
+      "limitations": ["The 100 application-level results completed through the rule-based fallback; all 100 provider-attempt spans were internal_error.", "Provider duration is failed-connection time, not successful inference latency.", "No provider token total or cost is claimed."]
+    }
+  ],
+  "exactSnapshot": "../results/exact-workloads-2026-12-26.json",
+  "rollingSnapshot": "../results/rolling-24h-2026-12-26.json"
+}
