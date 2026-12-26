@@ -110,19 +110,25 @@ These latency values are there to demonstrate that Sentry captured the model-cal
 
 ## Seer and session replay: honest readiness, not a fabricated incident
 
-The dashboard now has a local, human-triggered Sentry Seer root-cause action. It lists only allowlisted unresolved-issue metadata; selecting an issue asks for confirmation before `sentry issue explain` runs. The integration stops at analysis: it does not start a fix plan, generate a patch, or open a pull request. The public Vercel dashboard remains aggregate-only.
+The dashboard has a human-triggered Sentry Seer root-cause action. It lists only allowlisted unresolved-issue metadata; selecting an issue asks for confirmation before analysis starts. Both the local CLI path and optional public API path explicitly set `step` and `stopping_point` to `root_cause`, so the integration does not request a solution, generate code, or open a pull request. Public Seer is gated by a separate shared dashboard key and a server-side personal Sentry user token; it is disabled until those Vercel variables are configured. The existing read-only aggregate token is not reused for Seer.
 
-But there was no issue to analyze. On **2026-12-26**, the four project issue lists were empty, Sentry's aggregate error-event query returned zero for each, and every project's Seer repository-mapping endpoint returned an empty list. I did not create an artificial production-looking incident, send an issue to Seer, or claim a Seer-discovered fix. The integration is ready for a real issue; a source-grounded investigation still needs an actual Sentry issue and repository context in Sentry.
+But there was no issue to analyze. A fresh local CLI-backed read on **2026-12-27** returned no unresolved issue groups and an empty Seer-connected-repository list for each of the four projects. A separate aggregate error-event query on **2026-12-26** returned zero events for each project. These are time-bounded observations. I did not create an artificial production-looking incident, send an issue to Seer, or claim a Seer-discovered fix. A source-grounded investigation still needs a real Sentry issue and repository context connected in Sentry.
+
+The live Vercel deployment was checked on **2026-12-27** and still reports public Seer as not configured. The new public Seer routes are implemented in the repository, but the live deployment has not been updated with the new code or credentials. Its aggregate metrics remain available; no public Seer run is claimed here.
 
 Session Replay is also not yet instrumented in these app frontends. HumanLayer's synthetic-only browser journey is the safer candidate for a future, explicit-consent pilot. I am excluding PaceMate's speech and transcript UI from Replay by default. A trace is not a replay, and I will not imply that one has been captured.
 
-![Local Sentry Seer panel showing no unresolved issue groups and missing source mappings for all four projects.](https://raw.githubusercontent.com/ujjavala/ai-observability-lab/main/screenshots/seer-readiness.png)
+![Loaded local Seer overview showing no unresolved issue groups and no connected Seer repositories for the four projects.](https://raw.githubusercontent.com/ujjavala/ai-observability-lab/main/screenshots/seer-empty-issues.png)
 
-*At capture time, Sentry returned no unresolved issue groups for these projects, and none had a Seer source mapping configured. No analysis was started; this screenshot documents the integration blocker, not a Seer diagnosis.*
+*This local CLI-backed capture was taken on **2026-12-27**. It shows no unresolved issue groups and no Seer-connected repositories; no Seer analysis was started.*
+
+![Local Sentry Seer panel showing the explicit load gate before any issue metadata is requested.](https://raw.githubusercontent.com/ujjavala/ai-observability-lab/main/screenshots/seer-readiness.png)
+
+*This local screenshot shows the readiness state before issue metadata is loaded. It does not show a Sentry issue or Seer diagnosis.*
 
 ## Traces and Screenshots
 
-The PNGs above are captures from the local CLI-backed dashboard: its four-project overview, PaceMate's expanded provider/fallback evidence, and the Seer readiness state. The [public Vercel dashboard](https://ai-observability-lab.vercel.app/) shows live aggregates; the [exact workload records](https://github.com/ujjavala/ai-observability-lab/blob/main/experiments/workloads.json) and [rolling snapshot](https://github.com/ujjavala/ai-observability-lab/blob/main/results/rolling-24h-2026-12-26.json) retain the UTC windows, filters, sample counts, and caveats. The screenshots are visual summaries only; no event payloads are included. The native Sentry dashboard remains restricted to organization members.
+The PNGs above are captures from the local CLI-backed dashboard: its four-project overview, PaceMate's expanded provider/fallback evidence, the loaded empty-issue Seer status, and Seer readiness before issue data is loaded. The [public Vercel dashboard](https://ai-observability-lab.vercel.app/) currently shows live aggregates; its Seer feature remains disabled until deployment configuration and a redeploy. The [exact workload records](https://github.com/ujjavala/ai-observability-lab/blob/main/experiments/workloads.json) and [rolling snapshot](https://github.com/ujjavala/ai-observability-lab/blob/main/results/rolling-24h-2026-12-26.json) retain the UTC windows, filters, sample counts, and caveats. The screenshots are visual summaries only; no event payloads are included. The native Sentry dashboard remains restricted to organization members.
 
 ## Bonus
 

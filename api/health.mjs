@@ -1,3 +1,5 @@
+import { isPublicSeerConfigured } from '../dashboard/seer-api.mjs';
+
 function jsonResponse(body, status = 200) {
   return Response.json(body, {
     status,
@@ -10,9 +12,20 @@ function jsonResponse(body, status = 200) {
   });
 }
 
+export function createHealthHandler({ seerConfigured = isPublicSeerConfigured() } = {}) {
+  return async function handleHealth(request) {
+    if (request.method !== 'GET') {
+      return jsonResponse({ error: 'Method not allowed' }, 405);
+    }
+    return jsonResponse({
+      ok: true,
+      source: 'Vercel Sentry aggregate API',
+      seerIssueAnalysis: seerConfigured,
+      seerAccessRequired: true,
+    });
+  };
+}
+
 export async function GET(request) {
-  if (request.method !== 'GET') {
-    return jsonResponse({ error: 'Method not allowed' }, 405);
-  }
-  return jsonResponse({ ok: true, source: 'Vercel Sentry aggregate API', seerIssueAnalysis: false });
+  return createHealthHandler()(request);
 }

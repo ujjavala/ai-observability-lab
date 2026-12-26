@@ -40,12 +40,27 @@ try {
     const button = document.querySelector('#seer-load');
     return button && !button.disabled && button.textContent.includes('Load unresolved issues');
   });
-  await seerLoadButton.click();
-  await page.waitForFunction(
-    () => document.querySelectorAll('#seer-projects .seer-project').length === 4,
-  );
+  await page.waitForFunction(() =>
+    document.querySelector('#seer-status')?.textContent.includes('No issue data is loaded yet'));
   await page.locator('#seer-section').screenshot({
     path: join(screenshotsDir, 'seer-readiness.png'),
+    animations: 'disabled',
+  });
+
+  await seerLoadButton.click();
+  await page.waitForFunction(() =>
+    document.querySelector('#seer-status')?.textContent.includes('No unresolved issue groups were returned for these projects'));
+  const seerIssueCount = await page.locator('#seer-projects .seer-issue').count();
+  const repositoryLabels = await page.locator('.seer-project-heading > span').allInnerTexts();
+  if (
+    seerIssueCount !== 0 ||
+    repositoryLabels.length !== 4 ||
+    repositoryLabels.some((label) => label !== 'No Seer repository connected')
+  ) {
+    throw new Error('Refusing to capture issue identifiers or unverified repository statuses.');
+  }
+  await page.locator('#seer-section').screenshot({
+    path: join(screenshotsDir, 'seer-empty-issues.png'),
     animations: 'disabled',
   });
 

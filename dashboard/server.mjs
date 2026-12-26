@@ -7,7 +7,13 @@ import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { collectSentryData, readPeriod } from './data.mjs';
-import { analyzeIssueWithSeer, listIssuesForProject, listSeerRepositoryStatus, SEER_PROJECTS } from './seer.mjs';
+import {
+  getSeerAnalysisStatusWithCli,
+  listIssuesForProject,
+  listSeerRepositoryStatus,
+  SEER_PROJECTS,
+  startSeerAnalysisWithCli,
+} from './seer.mjs';
 
 const execFileAsync = promisify(execFile);
 const root = dirname(fileURLToPath(import.meta.url));
@@ -33,7 +39,7 @@ const inFlight = new Map();
 const seerCacheTtlMs = 30_000;
 const seerAnalysisCooldownMs = 60_000;
 const seerCache = { expiresAt: 0, value: null, request: null };
-const listedIssueKeys = new Set();
+const listedIssues = new Map();
 const activeSeerAnalyses = new Set();
 const lastSeerAnalysisAt = new Map();
 
@@ -89,13 +95,15 @@ async function loadSeerOverview(force = false) {
       name: project.name,
       issueState: issues.status === 'fulfilled' ? issues.value.state : 'unavailable',
       issues: issues.status === 'fulfilled' ? issues.value.issues : [],
-      repositoryMapping: repositories.status === 'fulfilled' ? repositories.value.state : 'unavailable',
+      seerRepositories: repositories.status === 'fulfilled' ? repositories.value.state : 'unavailable',
     };
   })).then((projects) => {
-    listedIssueKeys.clear();
+    listedIssues.clear();
     for (const project of projects) {
       if (project.issueState !== 'observed') continue;
-      for (const issue of project.issues) listedIssueKeys.add(`${project.slug}\u0000${issue.shortId}`);
+      for (const issue of project.issues) {
+        listedIssues.set(`${project.slug}\u0000${issue.shortId}`, issue.id);
+      }
     }
     const value = { fetchedAt: new Date().toISOString(), projects };
     seerCache.value = value;
@@ -236,7 +244,8 @@ const server = createServer(async (request, response) => {
       const projectSlug = typeof body?.project === 'string' ? body.project : '';
       const shortId = typeof body?.issue === 'string' ? body.issue : '';
       const key = `${projectSlug}\u0000${shortId}`;
-      if (!SEER_PROJECTS.some((project) => project.slug === projectSlug) || !listedIssueKeys.has(key)) {
+      const issueId = listedIssues.get(key);
+      if (!SEER_PROJECTS.some((project) => project.slug === projectSlug) || !issueId) {
         sendJson(response, 404, { error: 'Load an unresolved issue from this project before requesting analysis.' });
         return;
       }
@@ -251,15 +260,45 @@ const server = createServer(async (request, response) => {
       }
 
       activeSeerAnalyses.add(key);
-      lastSeerAnalysisAt.set(key, Date.now());
       try {
-        const result = await analyzeIssueWithSeer(projectSlug, shortId, executeSentryCli);
-        sendJson(response, 200, result);
+        const result = await startSeerAnalysisWithCli(projectSlug, issueId, executeSentryCli);
+        lastSeerAnalysisAt.set(key, Date.now());
+        sendJson(response, 202, {
+          ...result,
+          issue: shortId,
+          analysisText: 'Sentry Seer is starting root-cause analysis.',
+        });
       } finally {
         activeSeerAnalyses.delete(key);
       }
     } catch {
-      sendJson(response, 502, { error: 'Seer analysis failed. Check local Sentry CLI access and project setup.' });
+      sendJson(response, 502, { error: 'Seer analysis could not be started. Check local Sentry CLI access and project setup.' });
+    }
+    return;
+  }
+
+  if (url.pathname === '/api/seer/status') {
+    if (request.method !== 'GET') {
+      sendJson(response, 405, { error: 'Method not allowed' });
+      return;
+    }
+    if (!isTrustedLoopbackRequest(request)) {
+      sendJson(response, 403, { error: 'Same-origin local requests only' });
+      return;
+    }
+
+    const projectSlug = url.searchParams.get('project') ?? '';
+    const shortId = url.searchParams.get('issue') ?? '';
+    const issueId = listedIssues.get(`${projectSlug}\u0000${shortId}`);
+    if (!issueId) {
+      sendJson(response, 404, { error: 'Load this unresolved issue before checking its Seer status.' });
+      return;
+    }
+
+    try {
+      sendJson(response, 200, await getSeerAnalysisStatusWithCli(projectSlug, issueId, shortId, executeSentryCli));
+    } catch {
+      sendJson(response, 502, { error: 'Seer status is unavailable. Check local Sentry CLI access and project setup.' });
     }
     return;
   }
@@ -270,7 +309,12 @@ const server = createServer(async (request, response) => {
   }
 
   if (url.pathname === '/api/health') {
-    sendJson(response, 200, { ok: true, source: 'local Sentry Explore CLI', seerIssueAnalysis: true });
+    sendJson(response, 200, {
+      ok: true,
+      source: 'local Sentry Explore CLI',
+      seerIssueAnalysis: true,
+      seerAccessRequired: false,
+    });
     return;
   }
 
