@@ -102,13 +102,13 @@ To check that the traces were not tied to one model or one kind of AI path, I ra
 
 These latency values are there to demonstrate that Sentry captured the model-call boundary—not to rank Llama against Gemma, or one project against another. Every row has $n=1$; the task, prompts, role, and application boundary differ. This is neither a stable performance measurement nor a controlled model comparison, and it does not isolate Sentry overhead from inference or local system load. Token counts are provider-reported usage, not quality or cost measures. No prompt or generated output was saved.
 
-## Seer and session replay: honest readiness, not a fabricated incident
+## Seer and session replay
 
 The dashboard offers a human-confirmed, root-cause-only Sentry Seer action for four allowlisted projects. Before starting, the API revalidates the issue ID, short ID, project, and unresolved state; it explicitly stops at `root_cause` and does not request a solution, generate code, or open a pull request. Sentry credentials stay server-side, and the Seer user token is separate from the read-only metrics token.
 
 The public dashboard has no login: any visitor can load allowlisted issue metadata and request an analysis through the same configured Sentry identity. The browser's same-origin check is not authentication. Sentry still applies that account's permissions and Seer entitlement, and selected issue context is sent to Sentry only after confirmation. Use this model only when public access to the issue metadata and shared analysis identity are acceptable.
 
-At capture, all four projects had Seer-connected repositories and no unresolved issue groups. This write-up therefore shows the workflow and its safeguards, not a Seer-generated diagnosis; no synthetic incident was created to manufacture one.
+At capture, all four projects had Seer-connected repositories and no unresolved issue groups.
 
 This project uses traces and aggregate metrics, not Session Replay. Spans identify backend and provider boundaries; replay records user-interface activity and can expose content. Keeping speech and transcript screens out of replay is a privacy boundary. Any replay use should rely on synthetic journeys, explicit consent, and masking controls.
 
