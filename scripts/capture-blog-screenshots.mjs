@@ -55,9 +55,9 @@ try {
   if (
     seerIssueCount !== 0 ||
     repositoryLabels.length !== 4 ||
-    repositoryLabels.some((label) => label !== 'No Seer repository connected')
+    repositoryLabels.some((label) => label !== 'Seer repository connected')
   ) {
-    throw new Error('Refusing to capture issue identifiers or unverified repository statuses.');
+    throw new Error('Refusing to capture issue identifiers or unverified repository connections.');
   }
   await page.locator('#seer-section').screenshot({
     path: join(screenshotsDir, 'seer-empty-issues.png'),

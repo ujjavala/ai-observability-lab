@@ -21,7 +21,7 @@ export function createHealthHandler({ seerConfigured = isPublicSeerConfigured() 
       ok: true,
       source: 'Vercel Sentry aggregate API',
       seerIssueAnalysis: seerConfigured,
-      seerAccessRequired: true,
+      seerAccessRequired: false,
     });
   };
 }

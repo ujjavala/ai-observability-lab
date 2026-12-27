@@ -12,7 +12,7 @@ test('health endpoint reports readiness without exposing configuration', async (
     ok: true,
     source: 'Vercel Sentry aggregate API',
     seerIssueAnalysis: false,
-    seerAccessRequired: true,
+    seerAccessRequired: false,
   });
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
 });
@@ -26,10 +26,9 @@ test('health reports configured public Seer without exposing credentials', async
     ok: true,
     source: 'Vercel Sentry aggregate API',
     seerIssueAnalysis: true,
-    seerAccessRequired: true,
+    seerAccessRequired: false,
   });
   assert.ok(!body.includes('SENTRY_SEER_USER_TOKEN'));
-  assert.ok(!body.includes('SEER_ACCESS_KEY'));
 });
 
 test('health endpoint only accepts GET', async () => {

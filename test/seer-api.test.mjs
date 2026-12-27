@@ -5,32 +5,24 @@ import {
   createSeerIssuesHandler,
   createSeerStatusHandler,
   isPublicSeerConfigured,
-  isValidAccessKey,
 } from '../dashboard/seer-api.mjs';
 
 const token = 'server-only-sentry-user-token';
-const accessKey = 'a'.repeat(64);
 const baseUrl = 'https://lab.example';
 
-test('public Seer configuration requires both a user token and a strong key', () => {
-  assert.equal(isValidAccessKey(accessKey), true);
-  assert.equal(isValidAccessKey('short'), false);
-  assert.equal(isValidAccessKey(`${'a'.repeat(31)} `), false);
-  assert.equal(isPublicSeerConfigured({ token, accessKey }), true);
-  assert.equal(isPublicSeerConfigured({ token, accessKey: 'short' }), false);
-  assert.equal(isPublicSeerConfigured({ token: '   ', accessKey }), false);
-  assert.equal(isPublicSeerConfigured({ accessKey }), false);
+test('public Seer configuration requires a nonblank server-side user token only', () => {
+  assert.equal(isPublicSeerConfigured({ token }), true);
+  assert.equal(isPublicSeerConfigured({ token: '   ' }), false);
+  assert.equal(isPublicSeerConfigured({}), false);
 });
 
 function makeRequest(path, {
   method = 'GET',
-  key = accessKey,
   body,
   origin = baseUrl,
   contentType = 'application/json',
 } = {}) {
   const headers = {};
-  if (key !== null) headers.Authorization = `Bearer ${key}`;
   if (origin) headers.Origin = origin;
   if (body !== undefined) headers['Content-Type'] = contentType;
   return new Request(`${baseUrl}${path}`, {
@@ -56,11 +48,10 @@ function issueDetail({ id = '91001', shortId = 'HUMANLAYER-ABC', project = 'huma
   };
 }
 
-test('public Seer routes require both server credentials and a valid access key', async () => {
+test('public Seer routes require server credentials but no dashboard key', async () => {
   let calls = 0;
   const handler = createSeerIssuesHandler({
-    token,
-    accessKey: 'too-short',
+    token: '',
     fetchImpl: async () => {
       calls += 1;
       return Response.json([]);
@@ -71,21 +62,19 @@ test('public Seer routes require both server credentials and a valid access key'
   assert.equal(response.status, 503);
   assert.equal(calls, 0);
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
-  assert.doesNotMatch(await response.text(), /too-short|server-only/);
+  assert.doesNotMatch(await response.text(), /server-only/);
 });
 
-test('public Seer rejects wrong keys and cross-origin requests before contacting Sentry', async () => {
+test('public Seer rejects cross-origin requests before contacting Sentry', async () => {
   let calls = 0;
   const handler = createSeerIssuesHandler({
     token,
-    accessKey,
     fetchImpl: async () => {
       calls += 1;
       return Response.json([]);
     },
   });
 
-  assert.equal((await handler(makeRequest('/api/seer/issues', { key: 'b'.repeat(64) }))).status, 401);
   assert.equal((await handler(makeRequest('/api/seer/issues', { origin: 'https://attacker.example' }))).status, 403);
   assert.equal((await handler(makeRequest('/api/seer/issues', { method: 'POST' }))).status, 405);
   assert.equal(calls, 0);
@@ -95,7 +84,6 @@ test('public issue listing fixes project scopes and returns only normalized meta
   const calls = [];
   const handler = createSeerIssuesHandler({
     token,
-    accessKey,
     fetchImpl: async (url, options) => {
       const parsed = new URL(url);
       calls.push({ url: parsed, options });
@@ -136,7 +124,6 @@ test('public issue listing fixes project scopes and returns only normalized meta
   assert.ok(!serialized.includes('private event data'));
   assert.ok(!serialized.includes('private/repo'));
   assert.ok(!serialized.includes(token));
-  assert.ok(!serialized.includes(accessKey));
   assert.equal(body.projects[0].issues[0].shortId, 'HUMANLAYER-ABC');
   assert.equal(body.projects[0].issues[0].priority, 'high');
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
@@ -146,7 +133,6 @@ test('analysis verifies issue identity and unresolved status before root-cause-o
   const calls = [];
   const handler = createSeerAnalyzeHandler({
     token,
-    accessKey,
     fetchImpl: async (url, options) => {
       const parsed = new URL(url);
       calls.push({ url: parsed, options });
@@ -178,7 +164,6 @@ test('analysis verifies issue identity and unresolved status before root-cause-o
     referrer: 'api.ai_observability_lab',
   });
   assert.ok(!JSON.stringify(body).includes(token));
-  assert.ok(!JSON.stringify(body).includes(accessKey));
   assert.ok(!JSON.stringify(body).includes('private-run-id'));
 });
 
@@ -186,7 +171,6 @@ test('analysis returns an existing active Seer run instead of starting another',
   const calls = [];
   const handler = createSeerAnalyzeHandler({
     token,
-    accessKey,
     fetchImpl: async (url, options) => {
       const parsed = new URL(url);
       calls.push({ url: parsed, options });
@@ -221,7 +205,6 @@ test('concurrent analysis requests are serialized per issue in one function inst
   let postCalls = 0;
   const handler = createSeerAnalyzeHandler({
     token,
-    accessKey,
     fetchImpl: async (url, options) => {
       const parsed = new URL(url);
       if (parsed.pathname.endsWith('/issues/91007/')) {
@@ -261,7 +244,6 @@ test('analysis rejects wrong-project and resolved issues without starting Seer',
   let postCalls = 0;
   const handler = createSeerAnalyzeHandler({
     token,
-    accessKey,
     fetchImpl: async (url, options) => {
       if (options.method === 'POST') postCalls += 1;
       const parsed = new URL(url);
@@ -292,7 +274,6 @@ test('analysis rejects wrong-project and resolved issues without starting Seer',
 test('analysis validates content type and rejects oversized or unexpected bodies', async () => {
   const handler = createSeerAnalyzeHandler({
     token,
-    accessKey,
     fetchImpl: async () => {
       throw new Error('Sentry must not be called for invalid bodies');
     },
@@ -306,7 +287,7 @@ test('analysis validates content type and rejects oversized or unexpected bodies
   }));
   const oversized = await handler(new Request(`${baseUrl}/api/seer/analyze`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${accessKey}`, Origin: baseUrl, 'Content-Type': 'application/json' },
+    headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
     body: `{"pad":"${'x'.repeat(5000)}"}`,
   }));
 
@@ -319,7 +300,6 @@ test('status route returns only root-cause text from an existing Seer run', asyn
   const calls = [];
   const handler = createSeerStatusHandler({
     token,
-    accessKey,
     fetchImpl: async (url) => {
       const parsed = new URL(url);
       calls.push(parsed);

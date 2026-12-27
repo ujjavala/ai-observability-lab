@@ -4,12 +4,7 @@ const periodSelect = document.querySelector('#period');
 const refreshButton = document.querySelector('#refresh');
 const updatedAt = document.querySelector('#updated-at');
 const sourceState = document.querySelector('#source-state');
-const seerSection = document.querySelector('#seer-section');
-const seerAccessForm = document.querySelector('#seer-access-form');
-const seerAccessLabel = document.querySelector('#seer-access-label');
-const seerAccessInput = document.querySelector('#seer-access-key');
 const seerLoadButton = document.querySelector('#seer-load');
-const seerLockButton = document.querySelector('#seer-lock');
 const seerStatus = document.querySelector('#seer-status');
 const seerProjectsRoot = document.querySelector('#seer-projects');
 const seerAnalysis = document.querySelector('#seer-analysis');
@@ -22,8 +17,6 @@ const attentionProjectCount = document.querySelector('#attention-project-count')
 const projectFilterButtons = [...document.querySelectorAll('[data-project-filter]')];
 const MIN_P95_SAMPLES = 100;
 let activeProjectFilter = 'all';
-let seerAccessKey = '';
-let seerAccessRequired = false;
 let activeSeerIssue = null;
 let activeSeerButton = null;
 const SEER_STATUS_POLL_MS = 10_000;
@@ -526,21 +519,8 @@ function renderSeerOverview(data) {
   }).join('');
 }
 
-function updateSeerAccessControls() {
-  seerAccessForm.hidden = false;
-  const isLocked = seerAccessRequired && !seerAccessKey;
-  seerAccessLabel.hidden = !isLocked;
-  seerAccessInput.hidden = !isLocked;
-  seerLockButton.hidden = !seerAccessRequired || isLocked;
-  seerLoadButton.textContent = isLocked
-    ? 'Unlock and load issues'
-    : 'Load unresolved issues';
-}
-
 function seerHeaders(extra = {}) {
-  const headers = { Accept: 'application/json', ...extra };
-  if (seerAccessRequired && seerAccessKey) headers.Authorization = `Bearer ${seerAccessKey}`;
-  return headers;
+  return { Accept: 'application/json', ...extra };
 }
 
 function clearSeerAnalysis() {
@@ -555,15 +535,6 @@ function clearSeerAnalysis() {
   seerAnalysisRefresh.hidden = true;
 }
 
-function lockPublicSeer(message = 'Public Seer is locked. Enter the dashboard access key to load issues.') {
-  seerAccessKey = '';
-  seerProjectsRoot.replaceChildren();
-  clearSeerAnalysis();
-  updateSeerAccessControls();
-  seerStatus.textContent = message;
-  seerAccessInput.focus();
-}
-
 async function checkSeerAvailability() {
   try {
     const response = await fetch('/api/health', {
@@ -573,28 +544,17 @@ async function checkSeerAvailability() {
     });
     if (!response.ok) throw new Error('Seer capability check failed');
     const health = await response.json();
-    seerAccessRequired = health.seerAccessRequired === true;
-    seerAccessForm.hidden = false;
-
     if (health.seerIssueAnalysis !== true) {
-      seerAccessLabel.hidden = true;
-      seerAccessInput.hidden = true;
       seerLoadButton.disabled = true;
       seerLoadButton.textContent = 'Public Seer not configured';
-      seerLockButton.hidden = true;
-      seerStatus.textContent = seerAccessRequired
-        ? 'Public Seer is not configured for this deployment. The aggregate metrics dashboard remains available.'
-        : 'Seer issue analysis is unavailable here. The public dashboard exposes aggregate metrics only.';
+      seerStatus.textContent = 'Public Seer is not configured for this deployment. The aggregate metrics dashboard remains available.';
       return;
     }
 
     seerLoadButton.disabled = false;
-    updateSeerAccessControls();
-    seerStatus.textContent = seerAccessRequired
-      ? 'Public Seer credentials are present. Enter the dashboard access key to load allowlisted issue metadata; Sentry permissions are checked when used, and the key stays in this tab only.'
-      : 'No issue data is loaded yet. Loading is explicit and queries issue metadata only.';
+    seerLoadButton.textContent = 'Load unresolved issues';
+    seerStatus.textContent = 'No issue data is loaded yet. Anyone can load allowlisted metadata; Sentry checks plan and permissions only when analysis is requested.';
   } catch {
-    seerAccessForm.hidden = false;
     seerLoadButton.disabled = true;
     seerLoadButton.textContent = 'Seer unavailable';
     seerStatus.textContent = 'Seer capability could not be verified. Issue data has not been requested.';
@@ -602,17 +562,6 @@ async function checkSeerAvailability() {
 }
 
 async function loadSeerIssues() {
-  if (seerAccessRequired && !seerAccessKey) {
-    const enteredKey = seerAccessInput.value.trim();
-    if (!enteredKey) {
-      seerStatus.textContent = 'Enter the dashboard access key before requesting issue metadata.';
-      seerAccessInput.focus();
-      return;
-    }
-    seerAccessKey = enteredKey;
-    seerAccessInput.value = '';
-  }
-
   seerLoadButton.disabled = true;
   seerLoadButton.textContent = 'Loading issues…';
   seerStatus.textContent = 'Querying unresolved issue metadata for the four allowlisted projects…';
@@ -624,10 +573,6 @@ async function loadSeerIssues() {
       credentials: 'same-origin',
     });
     const result = await response.json();
-    if (response.status === 401) {
-      lockPublicSeer('The dashboard access key was not accepted. Enter a valid key to unlock Seer.');
-      return;
-    }
     if (!response.ok) throw new Error(result.error ?? 'Issue metadata is unavailable.');
     renderSeerOverview(result);
     const total = result.projects.reduce((sum, project) => sum + (project.issues?.length ?? 0), 0);
@@ -647,7 +592,7 @@ async function loadSeerIssues() {
     seerProjectsRoot.replaceChildren();
   } finally {
     seerLoadButton.disabled = false;
-    updateSeerAccessControls();
+    seerLoadButton.textContent = 'Load unresolved issues';
   }
 }
 
@@ -677,10 +622,6 @@ function setSeerAnalysisBusy(busy) {
 
 async function readSeerResponse(response) {
   const result = await response.json();
-  if (response.status === 401 && seerAccessRequired) {
-    lockPublicSeer('The dashboard access key expired or was not accepted. Enter a valid key to unlock Seer.');
-    throw new Error('Public Seer is locked.');
-  }
   if (!response.ok) throw new Error(result.error ?? 'Seer request failed.');
   return result;
 }
@@ -704,7 +645,7 @@ function waitForSeer(delay) {
 async function pollActiveSeerStatus() {
   for (let attempt = 0; attempt < SEER_STATUS_POLL_ATTEMPTS; attempt += 1) {
     await waitForSeer(SEER_STATUS_POLL_MS);
-    if (!activeSeerIssue || (seerAccessRequired && !seerAccessKey)) return;
+    if (!activeSeerIssue) return;
     try {
       const result = await checkActiveSeerStatus();
       renderSeerAnalysis(result);
@@ -764,11 +705,9 @@ async function analyzeWithSeer(project, issue, issueId, button) {
 
 periodSelect.addEventListener('change', () => loadMetrics(true));
 refreshButton.addEventListener('click', () => loadMetrics(true));
-seerAccessForm.addEventListener('submit', (event) => {
-  event.preventDefault();
+seerLoadButton.addEventListener('click', () => {
   if (!seerLoadButton.disabled) void loadSeerIssues();
 });
-seerLockButton.addEventListener('click', () => lockPublicSeer());
 seerProjectsRoot.addEventListener('click', (event) => {
   const button = event.target.closest('.seer-analyze');
   if (!button || button.disabled) return;
@@ -800,9 +739,6 @@ seerAnalysisRefresh.addEventListener('click', async () => {
 });
 seerAnalysisClose.addEventListener('click', () => {
   clearSeerAnalysis();
-});
-window.addEventListener('pagehide', () => {
-  seerAccessKey = '';
 });
 for (const button of projectFilterButtons) {
   button.addEventListener('click', () => {

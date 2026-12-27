@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   findSeerProject,
   issueBelongsToProject,
@@ -30,17 +29,6 @@ function jsonResponse(body, status = 200) {
   });
 }
 
-function sha256(value) {
-  return createHash('sha256').update(value, 'utf8').digest();
-}
-
-function hasValidAccessKey(request, expectedAccessKey) {
-  if (typeof expectedAccessKey !== 'string' || expectedAccessKey.length === 0) return false;
-  const match = /^Bearer ([^\s]{1,2048})$/.exec(request.headers.get('authorization') ?? '');
-  if (!match) return false;
-  return timingSafeEqual(sha256(match[1]), sha256(expectedAccessKey));
-}
-
 function isSameOrigin(request) {
   const origin = request.headers.get('origin');
   if (!origin) return true;
@@ -51,13 +39,12 @@ function isSameOrigin(request) {
   }
 }
 
-function checkRequest(request, method, { token, accessKey }) {
+function checkRequest(request, method, { token }) {
   if (request.method !== method) return jsonResponse({ error: 'Method not allowed' }, 405);
-  if (!isValidServerToken(token) || !isValidAccessKey(accessKey)) {
+  if (!isValidServerToken(token)) {
     return jsonResponse({ error: 'Public Seer access is not configured for this deployment.' }, 503);
   }
   if (!isSameOrigin(request)) return jsonResponse({ error: 'Same-origin requests only.' }, 403);
-  if (!hasValidAccessKey(request, accessKey)) return jsonResponse({ error: 'A valid dashboard access key is required.' }, 401);
   return null;
 }
 
@@ -170,13 +157,12 @@ function issueListUrl(projectSlug) {
 
 export function createSeerIssuesHandler({
   token = process.env.SENTRY_SEER_USER_TOKEN,
-  accessKey = process.env.SEER_ACCESS_KEY,
   fetchImpl = fetch,
 } = {}) {
   const fetchSentry = createSentryFetcher({ token, fetchImpl });
 
   return async function handleSeerIssues(request) {
-    const rejected = checkRequest(request, 'GET', { token, accessKey });
+    const rejected = checkRequest(request, 'GET', { token });
     if (rejected) return rejected;
 
     const projects = await Promise.all(SEER_PROJECTS.map(async (project) => {
@@ -207,13 +193,12 @@ export function createSeerIssuesHandler({
 
 export function createSeerAnalyzeHandler({
   token = process.env.SENTRY_SEER_USER_TOKEN,
-  accessKey = process.env.SEER_ACCESS_KEY,
   fetchImpl = fetch,
 } = {}) {
   const fetchSentry = createSentryFetcher({ token, fetchImpl });
 
   return async function handleSeerAnalyze(request) {
-    const rejected = checkRequest(request, 'POST', { token, accessKey });
+    const rejected = checkRequest(request, 'POST', { token });
     if (rejected) return rejected;
     if (!String(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) {
       return jsonResponse({ error: 'Expected application/json.' }, 415);
@@ -297,13 +282,12 @@ export function createSeerAnalyzeHandler({
 
 export function createSeerStatusHandler({
   token = process.env.SENTRY_SEER_USER_TOKEN,
-  accessKey = process.env.SEER_ACCESS_KEY,
   fetchImpl = fetch,
 } = {}) {
   const fetchSentry = createSentryFetcher({ token, fetchImpl });
 
   return async function handleSeerStatus(request) {
-    const rejected = checkRequest(request, 'GET', { token, accessKey });
+    const rejected = checkRequest(request, 'GET', { token });
     if (rejected) return rejected;
 
     const url = new URL(request.url);
@@ -334,17 +318,12 @@ export function createSeerStatusHandler({
 
 export function isPublicSeerConfigured({
   token = process.env.SENTRY_SEER_USER_TOKEN,
-  accessKey = process.env.SEER_ACCESS_KEY,
 } = {}) {
-  return isValidServerToken(token) && isValidAccessKey(accessKey);
+  return isValidServerToken(token);
 }
 
 function isValidServerToken(token) {
   return typeof token === 'string' && token.trim().length > 0;
-}
-
-export function isValidAccessKey(accessKey) {
-  return typeof accessKey === 'string' && /^[\x21-\x7E]{32,2048}$/.test(accessKey);
 }
 
 export const seerApiInternals = Object.freeze({ issueListUrl, issueDetailUrl, autofixUrl });
